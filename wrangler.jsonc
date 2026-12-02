@@ -21,7 +21,7 @@
   "d1_databases": [
     {
       "binding": "D1",
-      "database_id": "DATABASE_ID",
+      "database_id": "74b3d79b-7e25-4a31-8530-640e47e472b7",
       "database_name": "uuidna-os",
       "remote": true,
     },

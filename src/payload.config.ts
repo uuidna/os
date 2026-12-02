@@ -42,6 +42,9 @@ export default buildConfig({
   // push is off: the frozen migration is the only way the schema reaches a database, in development as in production
   db: sqliteD1Adapter({ binding: cloudflare.env.D1, idType: ID_TYPE, push: false }),
   plugins: [os()],
+  // Workers' WebCrypto caps PBKDF2 at 100000 iterations, so passwords are hashed at Payload's 100000 setting; each hash names its own
+  // iteration count in its prefix, so a hash made at another count still verifies
+  auth: { passwordHashIterations: 100000 },
   // the secret signs every token: below 256 bits it would not meet the post-quantum floor, so the start refuses it (textbook_grover_search)
   secret: isCLI && process.env.PAYLOAD_SECRET === 'ignore' ? 'ignore' : requireSecret('PAYLOAD_SECRET', process.env.PAYLOAD_SECRET),
   typescript: { outputFile: path.resolve(dirname, 'payload-types.ts') },
