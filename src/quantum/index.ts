@@ -34,5 +34,5 @@ export const SKU_THEOREM = bytes.theorem
 /** Settings no theorem decides yet: each keeps Payload's documented default until a theorem decides it. */
 export const OWED = [
   'auth.tokenExpiration', 'auth.maxLoginAttempts', 'auth.lockTime', 'search.reindex batch size', 'importExport batch size',
-  'localization locales', 'cache lifetimes of the frontend', 'jobs autoRun cadence',
+  'localization locales', 'cache lifetimes of the frontend', 'jobs cadence (the Cron Trigger, every five minutes)',
 ] as const

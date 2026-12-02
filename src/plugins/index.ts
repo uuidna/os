@@ -19,11 +19,12 @@ import type { Plugin } from 'payload'
 
 import { adminOnlyFieldAccess } from '@/access/adminOnlyFieldAccess'
 import { adminOrPublishedStatus } from '@/access/adminOrPublishedStatus'
-import { customerOnlyFieldAccess } from '@/access/customerOnlyFieldAccess'
+import { isCustomer } from '@/access/isCustomer'
 import { isAdmin } from '@/access/isAdmin'
 import { isDocumentOwner } from '@/access/isDocumentOwner'
 import { ProductsCollection } from '@/collections/Products'
 import { localizeContent } from '@/plugins/localize/content'
+import { publishApproval } from '@/plugins/publish/approval'
 import { qpuCatalogue } from '@/plugins/qpu/catalogue'
 import { revalidateRedirects } from '@/hooks/revalidateRedirects'
 import type { Page, Post, Product } from '@/payload-types'
@@ -98,7 +99,7 @@ export const plugins: Plugin[] = [
     searchOverrides: { fields: ({ defaultFields }) => [...defaultFields, ...searchFields] },
   }),
   ecommercePlugin({
-    access: { adminOnlyFieldAccess, adminOrPublishedStatus, customerOnlyFieldAccess, isAdmin, isDocumentOwner },
+    access: { adminOnlyFieldAccess, adminOrPublishedStatus, isAdmin, isCustomer, isDocumentOwner },
     customers: { slug: 'users' },
     // ISO 4217: every currency the package ships, EUR the default as qpu's own order receipts are priced; each adds its priceIn<CODE> columns
     currencies: { supportedCurrencies: [EUR, USD, GBP], defaultCurrency: 'EUR' },
@@ -153,6 +154,8 @@ export const plugins: Plugin[] = [
       { collection: 'products', stripeResourceType: 'products', stripeResourceTypeSingular: 'product', fields: [{ fieldPath: 'title', stripeProperty: 'name' }] },
     ],
   }),
+  // an author publishes their own document only when no other approver exists (ISO/IEC 27001 A.5.3)
+  publishApproval(),
   // qpu's nested catalogue and novelties, kept by a scheduled job with no user input
   qpuCatalogue(),
   // last, so every field the plugins above add is localized too

@@ -43,6 +43,19 @@ const cloudflareLogger = {
   silent: () => {},
 } as any
 
+const isAdminUser = (req: PayloadRequest) => Boolean((req.user as { roles?: string[] } | null)?.roles?.includes('admin'))
+// the cron's bearer is compared in constant time, and a CRON_SECRET below the post-quantum floor is refused, never compared
+const bearerIsCron = (req: PayloadRequest): boolean => {
+  const cron = process.env.CRON_SECRET
+  if (!cron) return false
+  const expected = new TextEncoder().encode(`Bearer ${requireSecret('CRON_SECRET', cron)}`)
+  const given = new TextEncoder().encode(req.headers.get('authorization') ?? '')
+  if (given.length !== expected.length) return false
+  let diff = 0
+  for (let i = 0; i < given.length; i++) diff |= given[i]! ^ expected[i]!
+  return diff === 0
+}
+
 const cloudflare = isCLI || !isProduction ? await getCloudflareContextFromWrangler() : await getCloudflareContext({ async: true })
 
 export default buildConfig({
@@ -93,12 +106,11 @@ export default buildConfig({
     : undefined,
   storage: [r2Storage({ bucket: cloudflare.env.R2, collections: { media: true } })],
   jobs: {
+    // only an admin, or the Cron Trigger presenting CRON_SECRET (256 bits), runs jobs; only an admin queues or cancels one
     access: {
-      run: ({ req }: { req: PayloadRequest }): boolean => {
-        if (req.user) return true
-        const cron = process.env.CRON_SECRET
-        return Boolean(cron) && req.headers.get('authorization') === `Bearer ${cron}`
-      },
+      run: ({ req }: { req: PayloadRequest }): boolean => isAdminUser(req) || bearerIsCron(req),
+      queue: ({ req }: { req: PayloadRequest }): boolean => isAdminUser(req),
+      cancel: ({ req }: { req: PayloadRequest }): boolean => isAdminUser(req),
     },
     tasks: [],
   },

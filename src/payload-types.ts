@@ -559,6 +559,14 @@ export interface Product {
       | boolean
       | null;
   };
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
   deletedAt?: string | null;
@@ -2510,6 +2518,8 @@ export interface ProductsSelect<T extends boolean = true> {
         sha256?: T;
         theorems?: T;
       };
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
   deletedAt?: T;

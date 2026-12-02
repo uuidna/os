@@ -17031,6 +17031,13 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "users_id": {
+          "name": "users_id",
+          "type": "text(36)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         }
       },
       "indexes": {
@@ -17098,6 +17105,14 @@
           "name": "products_rels_categories_id_idx",
           "columns": [
             "categories_id",
+            "locale"
+          ],
+          "isUnique": false
+        },
+        "products_rels_users_id_idx": {
+          "name": "products_rels_users_id_idx",
+          "columns": [
+            "users_id",
             "locale"
           ],
           "isUnique": false
@@ -17175,6 +17190,19 @@
           "tableTo": "categories",
           "columnsFrom": [
             "categories_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "products_rels_users_fk": {
+          "name": "products_rels_users_fk",
+          "tableFrom": "products_rels",
+          "tableTo": "users",
+          "columnsFrom": [
+            "users_id"
           ],
           "columnsTo": [
             "id"
@@ -18404,6 +18432,13 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "users_id": {
+          "name": "users_id",
+          "type": "text(36)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         }
       },
       "indexes": {
@@ -18471,6 +18506,14 @@
           "name": "_products_v_rels_categories_id_idx",
           "columns": [
             "categories_id",
+            "locale"
+          ],
+          "isUnique": false
+        },
+        "_products_v_rels_users_id_idx": {
+          "name": "_products_v_rels_users_id_idx",
+          "columns": [
+            "users_id",
             "locale"
           ],
           "isUnique": false
@@ -18548,6 +18591,19 @@
           "tableTo": "categories",
           "columnsFrom": [
             "categories_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "_products_v_rels_users_fk": {
+          "name": "_products_v_rels_users_fk",
+          "tableFrom": "_products_v_rels",
+          "tableTo": "users",
+          "columnsFrom": [
+            "users_id"
           ],
           "columnsTo": [
             "id"
@@ -24636,6 +24692,6 @@
   "internal": {
     "indexes": {}
   },
-  "id": "a1e1e204-2a98-4617-8bd5-bbdeb6e866b4",
+  "id": "2fb28389-80d0-4c9b-a3ca-63e8c9bcfd2e",
   "prevId": "00000000-0000-0000-0000-000000000000"
 }
