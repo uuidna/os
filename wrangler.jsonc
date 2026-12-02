@@ -27,11 +27,8 @@
     },
   ],
   "services": [
-    // The service should match the "name" of your worker
-    // {
-    //   "binding": "WORKER_SELF_REFERENCE",
-    //   "service": "my-app"
-    // },
+    // the Worker bound to itself: the Cron Trigger runs each job queue through it, as its own request (worker.ts)
+    { "binding": "WORKER_SELF_REFERENCE", "service": "os" },
   ],
   "r2_buckets": [
     {
