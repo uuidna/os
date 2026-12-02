@@ -1,6 +1,7 @@
 // qpu-catalogue: qpu's documentation, novelties and tools kept in Payload's default collections (nested-docs pages, posts, ecommerce
-// products, variant types, variant options and variants, categories), read over qpu's MCP door and written only through
-// @payloadcms/plugin-mcp's tools, by a scheduled job or by its program (cli.ts) with no user input. It adds no field or collection.
+// products, variant types, variant options and variants, categories), read over qpu's MCP door and written only through @payloadcms/sdk
+// over Payload's REST API, by a scheduled job or by its program (cli.ts) with no user input. It adds no field or collection.
+import { PayloadSDK } from '@payloadcms/sdk'
 import type { Config, Plugin } from 'payload'
 
 import { syncCatalogue } from './sync'
@@ -17,7 +18,7 @@ export const manifest = {
 export type QpuCatalogueOptions = {
   /** qpu's hosted MCP door */
   qpuUrl?: string
-  /** this app's own plugin-mcp door, and the env variable holding the admin API key that signs the writes */
+  /** this app's REST API, and the env variable holding the admin API key that signs the writes */
   osUrl?: string
   apiKeyEnv?: string
   /** the tenant's domain the catalogue is written under */
@@ -30,7 +31,7 @@ export type QpuCatalogueOptions = {
 
 export const DEFAULTS = {
   qpuUrl: 'https://qpu.uuidna.com/api/mcp',
-  osUrl: `${process.env.NEXT_PUBLIC_SERVER_URL ?? 'http://localhost:3000'}/api/mcp`,
+  osUrl: `${process.env.NEXT_PUBLIC_SERVER_URL ?? 'http://localhost:3000'}/api`,
   apiKeyEnv: 'OS_MCP_API_KEY',
   domain: 'qpu.uuidna.com',
   novelties: ['Polynomial.prod_cyclotomic_eq_X_pow_add_one'],
@@ -43,10 +44,9 @@ export const run = (options: QpuCatalogueOptions = {}) => {
   if (!key) throw new Error(`${o.apiKeyEnv} is not set: an admin's API key signs the catalogue's writes`)
   return syncCatalogue({
     qpu: { url: o.qpuUrl },
-    os: { url: o.osUrl, headers: { authorization: `users API-Key ${key}` } },
+    os: new PayloadSDK({ baseURL: o.osUrl, baseInit: { headers: { authorization: `users API-Key ${key}` } } }),
     domain: o.domain,
     novelties: [...o.novelties],
-    batch: 50,
   })
 }
 

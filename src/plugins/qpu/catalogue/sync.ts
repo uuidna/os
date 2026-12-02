@@ -1,10 +1,12 @@
-// The catalogue sync: qpu read over its MCP door, os written only through @payloadcms/plugin-mcp's tools (findDocuments, createDocuments,
-// updateDocument) on os's own door, as the admin whose API key signs the calls, so every collection's access applies. Records are found
-// by their slug or value first, so a run repeated changes nothing it already holds.
+// The catalogue sync: qpu read over its MCP door, os written only through @payloadcms/sdk over Payload's REST API, as the admin whose API
+// key signs the calls, so every collection's access and validation apply. Records are found by their slug or value first, so a run
+// repeated changes nothing it already holds.
+import { PayloadSDK } from '@payloadcms/sdk'
+
 import { richText } from './lexical'
 import { callTool, type Door, listTools } from './mcp'
 
-export type SyncOptions = { qpu: Door; os: Door; domain: string; novelties: string[]; batch: number }
+export type SyncOptions = { qpu: Door; os: PayloadSDK; domain: string; novelties: string[] }
 
 type Nested = { clauses: { title: string; slug: string; pages: number }[]; pages: { title: string; slug: string; parent: string; productCount: number; variantCount: number }[] }
 type Category = Record<string, string[]>
@@ -13,18 +15,16 @@ type Theorem = { module?: string; statement?: string; doc?: string }
 const slugOf = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 
 export const syncCatalogue = async (o: SyncOptions) => {
-  const find = async (slug: string, where: Record<string, unknown>) =>
-    (await callTool<{ id: string }[]>(o.os, 'findDocuments', { slug, where, limit: 1, depth: 0, select: { id: true } }))[0]?.id
+  const find = async (collection: string, where: Record<string, unknown>) =>
+    (await o.os.find({ collection: collection as never, where: where as never, limit: 1, depth: 0, select: { id: true } as never })).docs[0]?.id as string | undefined
   // a document absent is created, a document present is updated in place
-  const upsert = async (slug: string, where: Record<string, unknown>, data: Record<string, unknown>, draft = false) => {
-    const id = await find(slug, where)
+  const upsert = async (collection: string, where: Record<string, unknown>, data: Record<string, unknown>) => {
+    const id = await find(collection, where)
     if (id) {
-      await callTool(o.os, 'updateDocument', { slug, id, data, ...(draft ? { draft } : {}) })
+      await o.os.update({ collection: collection as never, id, data: data as never })
       return id
     }
-    const created = await callTool<{ docs: { id: string }[]; errors: { message?: string }[] }>(o.os, 'createDocuments', { slug, documents: [{ data }], ...(draft ? { draft } : {}) })
-    if (!created.docs?.[0]?.id) throw new Error(`${slug}: ${JSON.stringify(created.errors ?? created)}`)
-    return created.docs[0].id
+    return (await o.os.create({ collection: collection as never, data: data as never })).id as string
   }
 
   const tenant = await upsert('tenants', { domain: { equals: o.domain } }, { name: o.domain, domain: o.domain, slug: o.domain.split('.')[0] })
