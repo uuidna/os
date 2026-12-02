@@ -16,7 +16,7 @@ const slugOf = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replac
 
 export const syncCatalogue = async (o: SyncOptions) => {
   const find = async (collection: string, where: Record<string, unknown>) =>
-    (await o.os.find({ collection: collection as never, where: where as never, limit: 1, depth: 0, select: { id: true } as never })).docs[0]?.id as string | undefined
+    ((await o.os.find({ collection: collection as never, where: where as never, limit: 1, depth: 0, select: { id: true } as never })) as unknown as { docs: { id: string }[] }).docs[0]?.id
   // a document absent is created, a document present is updated in place
   const upsert = async (collection: string, where: Record<string, unknown>, data: Record<string, unknown>) => {
     const id = await find(collection, where)
@@ -24,7 +24,7 @@ export const syncCatalogue = async (o: SyncOptions) => {
       await o.os.update({ collection: collection as never, id, data: data as never })
       return id
     }
-    return (await o.os.create({ collection: collection as never, data: data as never })).id as string
+    return ((await o.os.create({ collection: collection as never, data: data as never })) as unknown as { id: string }).id
   }
 
   const tenant = await upsert('tenants', { domain: { equals: o.domain } }, { name: o.domain, domain: o.domain, slug: o.domain.split('.')[0] })
