@@ -1,0 +1,43 @@
+# The deploy, on every push to main: the typecheck and the schema gate first, then the frozen migration on the remote D1, then the
+# OpenNext build and wrangler deploy of the os Worker (its Cron Trigger and its binding to itself included).
+# Repository secrets: CLOUDFLARE_API_TOKEN (Workers Scripts, D1 and R2 edit), CLOUDFLARE_ACCOUNT_ID, PAYLOAD_SECRET (the same 256-bit
+# value the Worker holds). Repository variable: NEXT_PUBLIC_SERVER_URL (the origin Next builds into the pages).
+name: deploy
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_ENV: ""
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 26
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.34.9
+      - run: pnpm install --frozen-lockfile
+      - name: typecheck
+        run: pnpm exec tsc --noEmit
+      - name: the configuration makes exactly the frozen schema
+        run: pnpm run gate:schema
+        env:
+          PAYLOAD_SECRET: ignore
+      - name: the frozen migration on the remote D1
+        run: pnpm run deploy:database
+      - name: build and deploy the Worker
+        run: pnpm run deploy:app
+        env:
+          PAYLOAD_SECRET: ${{ secrets.PAYLOAD_SECRET }}
+          NEXT_PUBLIC_SERVER_URL: ${{ vars.NEXT_PUBLIC_SERVER_URL }}
