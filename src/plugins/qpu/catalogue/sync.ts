@@ -1,12 +1,38 @@
-// The catalogue sync: qpu read over its MCP door, os written only through @payloadcms/sdk over Payload's REST API, as the admin whose API
-// key signs the calls, so every collection's access and validation apply. Records are found by their slug or value first, so a run
-// repeated changes nothing it already holds.
-import { PayloadSDK } from '@payloadcms/sdk'
+// The catalogue sync: qpu read over its MCP door, os written through a Client: @payloadcms/sdk over Payload's REST API for programs, or
+// @payloadcms/plugin-mcp's tools for agents. Either way the admin whose API key signs the calls is the user, so every collection's access
+// and validation apply. Records are found by their slug or value first, so a run repeated changes nothing it already holds.
+import type { PayloadSDK } from '@payloadcms/sdk'
 
 import { richText } from './lexical'
-import { callTool, type Door, listTools } from './mcp'
+import { attribution, callLicensed, callTool, type Door, listTools } from './mcp'
 
-export type SyncOptions = { qpu: Door; os: PayloadSDK; domain: string; novelties: string[] }
+/** What the sync needs of os: find one id, create, update. */
+export type Client = {
+  find: (collection: string, where: Record<string, unknown>) => Promise<string | undefined>
+  create: (collection: string, data: Record<string, unknown>) => Promise<string>
+  update: (collection: string, id: string, data: Record<string, unknown>) => Promise<void>
+}
+
+/** os through @payloadcms/sdk over REST. */
+export const sdkClient = (sdk: PayloadSDK): Client => ({
+  find: async (collection, where) =>
+    ((await sdk.find({ collection: collection as never, where: where as never, limit: 1, depth: 0, select: { id: true } as never })) as unknown as { docs: { id: string }[] }).docs[0]?.id,
+  create: async (collection, data) => ((await sdk.create({ collection: collection as never, data: data as never })) as unknown as { id: string }).id,
+  update: async (collection, id, data) => void (await sdk.update({ collection: collection as never, id, data: data as never })),
+})
+
+/** os through @payloadcms/plugin-mcp's tools on its /api/mcp door. */
+export const mcpClient = (door: Door): Client => ({
+  find: async (slug, where) => (await callTool<{ id: string }[]>(door, 'findDocuments', { slug, where, limit: 1, depth: 0, select: { id: true } }))[0]?.id,
+  create: async (slug, data) => {
+    const created = await callTool<{ docs: { id: string }[]; errors: { message?: string }[] }>(door, 'createDocuments', { slug, documents: [{ data }] })
+    if (!created.docs?.[0]?.id) throw new Error(`${slug}: ${JSON.stringify(created.errors ?? created)}`)
+    return created.docs[0].id
+  },
+  update: async (slug, id, data) => void (await callTool(door, 'updateDocument', { slug, id, data })),
+})
+
+export type SyncOptions = { qpu: Door; os: Client; domain: string; novelties: string[] }
 
 type Nested = { clauses: { title: string; slug: string; pages: number }[]; pages: { title: string; slug: string; parent: string; productCount: number; variantCount: number }[] }
 type Category = Record<string, string[]>
@@ -15,27 +41,26 @@ type Theorem = { module?: string; statement?: string; doc?: string }
 const slugOf = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 
 export const syncCatalogue = async (o: SyncOptions) => {
-  const find = async (collection: string, where: Record<string, unknown>) =>
-    ((await o.os.find({ collection: collection as never, where: where as never, limit: 1, depth: 0, select: { id: true } as never })) as unknown as { docs: { id: string }[] }).docs[0]?.id
   // a document absent is created, a document present is updated in place
   const upsert = async (collection: string, where: Record<string, unknown>, data: Record<string, unknown>) => {
-    const id = await find(collection, where)
+    const id = await o.os.find(collection, where)
     if (id) {
-      await o.os.update({ collection: collection as never, id, data: data as never })
+      await o.os.update(collection, id, data)
       return id
     }
-    return ((await o.os.create({ collection: collection as never, data: data as never })) as unknown as { id: string }).id
+    return o.os.create(collection, data)
   }
 
   const tenant = await upsert('tenants', { domain: { equals: o.domain } }, { name: o.domain, domain: o.domain, slug: o.domain.split('.')[0] })
   const scoped = { tenant: { equals: tenant } }
 
   // the documentation: qpu's clauses and modules as nested pages (plugin-nested-docs parents)
-  const nested = await callTool<Nested>(o.qpu, 'textbook', { nested: true })
+  const { result: nested, license: nestedLicense } = await callLicensed<Nested>(o.qpu, 'textbook', { nested: true })
+  const credit = attribution(nestedLicense)
   const page = (title: string, slug: string, description: string, parent?: string) => ({
     title, slug, tenant, _status: 'published', ...(parent ? { parent } : {}),
     hero: { type: 'lowImpact', richText: richText([title]) },
-    layout: [{ blockType: 'content', columns: [{ size: 'full', richText: richText([description]) }] }],
+    layout: [{ blockType: 'content', columns: [{ size: 'full', richText: richText([description, credit]) }] }],
     meta: { title, description },
   })
   const clauses = new Map<string, string>()
@@ -48,17 +73,18 @@ export const syncCatalogue = async (o: SyncOptions) => {
 
   // the blog: each novelty a post
   for (const key of o.novelties) {
-    const t = await callTool<Theorem>(o.qpu, 'textbook', { theorem: key })
+    const { result: t, license } = await callLicensed<Theorem>(o.qpu, 'textbook', { theorem: key })
     const description = (t.doc ?? t.statement ?? key).split('\n')[0]!.slice(0, 300)
     await upsert('posts', { and: [{ slug: { equals: slugOf(key) } }, scoped] }, {
       title: key, slug: slugOf(key), tenant, _status: 'published', publishedAt: new Date().toISOString(),
-      content: richText([t.doc ?? '', t.statement ?? '', t.module ? `Module: ${t.module}` : ''].filter(Boolean)), meta: { title: key, description },
+      content: richText([t.doc ?? '', t.statement ?? '', t.module ? `Module: ${t.module}` : '', attribution(license)].filter(Boolean)), meta: { title: key, description },
     })
   }
 
   // the catalogue: every qpu tool a product, every worked example a variant usable as that tool's call, every toolbox a category
   const tools = await listTools(o.qpu)
-  const byTool = (await callTool<{ textbook: { tool: Category } }>(o.qpu, 'textbook', { category: 'tool' })).textbook.tool
+  const { result: toolAnswer, license: toolLicense } = await callLicensed<{ textbook: { tool: Category } }>(o.qpu, 'textbook', { category: 'tool' })
+  const byTool = toolAnswer.textbook.tool
   const byToolbox = (await callTool<{ textbook: { toolbox: Category } }>(o.qpu, 'textbook', { category: 'toolbox' })).textbook.toolbox
   const toolboxOf = new Map<string, string>()
   for (const [box, examples] of Object.entries(byToolbox)) for (const e of examples) toolboxOf.set(e, box)
@@ -73,7 +99,7 @@ export const syncCatalogue = async (o: SyncOptions) => {
     const box = examples.map((e) => toolboxOf.get(e)).find(Boolean)
     const product = await upsert('products', { and: [{ slug: { equals: tool.name } }, scoped] }, {
       title: tool.name, slug: tool.name, tenant, _status: 'published',
-      description: richText([tool.description ?? tool.name]),
+      description: richText([tool.description ?? tool.name, attribution(toolLicense)]),
       enableVariants: examples.length > 0, ...(examples.length ? { variantTypes: [exampleType] } : {}),
       ...(box ? { categories: [categories.get(box)] } : {}),
       meta: { title: tool.name, description: (tool.description ?? tool.name).slice(0, 300) },

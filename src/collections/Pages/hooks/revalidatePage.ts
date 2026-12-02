@@ -9,7 +9,8 @@ export const revalidatePage: CollectionAfterChangeHook<Page> = ({
   previousDoc,
   req: { payload, context },
 }) => {
-  if (!context.disableRevalidate) {
+  // Next caches only inside the Next server, so outside it (a program, the payload-mcp stdio server) there is nothing to revalidate
+  if (!context.disableRevalidate && process.env.NEXT_RUNTIME) {
     if (doc._status === 'published') {
       const path = doc.slug === 'home' ? '/' : `/${doc.slug}`
 
@@ -33,7 +34,8 @@ export const revalidatePage: CollectionAfterChangeHook<Page> = ({
 }
 
 export const revalidateDelete: CollectionAfterDeleteHook<Page> = ({ doc, req: { context } }) => {
-  if (!context.disableRevalidate) {
+  // Next caches only inside the Next server, so outside it (a program, the payload-mcp stdio server) there is nothing to revalidate
+  if (!context.disableRevalidate && process.env.NEXT_RUNTIME) {
     const path = doc?.slug === 'home' ? '/' : `/${doc?.slug}`
     revalidatePath(path)
     revalidateTag('pages-sitemap', 'max')

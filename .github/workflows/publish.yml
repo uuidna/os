@@ -1,0 +1,34 @@
+# The package on npm, with provenance, when a release is published: npm trusted publishing must name this repository (uuidna/os) and this
+# workflow (publish.yml) on npmjs.com. The typecheck and the schema gate run first; a package marked private fails the step and says so.
+name: publish
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 26
+          registry-url: https://registry.npmjs.org
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.34.9
+      - run: pnpm install --frozen-lockfile
+      - name: typecheck
+        run: pnpm exec tsc --noEmit
+      - name: the configuration makes exactly the frozen schema
+        run: pnpm run gate:schema
+        env:
+          PAYLOAD_SECRET: ignore
+      - name: the package on npm
+        run: |
+          if [ "$(node -p "require(\x27./package.json\x27).private === true")" = "true" ]; then echo "::error::package.json is marked private: npm publishes no private package"; exit 1; fi
+          npm publish --provenance --access public || { echo "::error::npm refused the publish: the package trusted publisher on npmjs.com must name uuidna/os and publish.yml"; exit 1; }
+          npm view "$(node -p "require(\x27./package.json\x27).name")@$(node -p "require(\x27./package.json\x27).version")" version

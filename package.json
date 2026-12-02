@@ -1,10 +1,43 @@
 {
-  "name": "os",
+  "name": "@uuidna/os",
   "version": "0.1.0",
-  "private": true,
-  "description": "The quantum computer OS interface: Payload 4 (website, ecommerce and Cloudflare D1 templates merged) for every uuidna repository",
-  "license": "UNLICENSED",
+  "description": "The framework as one Payload plugin: the website template merged with ecommerce, every official plugin and a frozen schema, on Cloudflare Workers (D1, R2, a binding to itself); clonable as a template and mountable with plugins: [os()]",
+  "license": "(CC-BY-NC-ND-4.0 AND MIT)",
+  "author": "Tsvetan Rouschev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/uuidna/os.git"
+  },
+  "homepage": "https://github.com/uuidna/os",
   "type": "module",
+  "exports": {
+    ".": "./src/os.ts",
+    "./config": "./src/payload.config.ts",
+    "./quantum": "./src/quantum/index.ts",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src",
+    "scripts/schema-gate.mjs",
+    "worker.ts",
+    "wrangler.jsonc",
+    "open-next.config.ts",
+    "next.config.ts",
+    "cloudflare-env.d.ts",
+    "tsconfig.json",
+    "postcss.config.js",
+    "tailwind.config.mjs",
+    "components.json",
+    "redirects.ts",
+    "public",
+    "LICENSE",
+    "README.md",
+    ".env.example"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
   "scripts": {
     "build": "pnpm run gate:schema && cross-env NODE_OPTIONS=\"--no-deprecation --max-old-space-size=8000\" payload build",
     "deploy": "pnpm run gate:schema && pnpm run deploy:database && pnpm run deploy:app",

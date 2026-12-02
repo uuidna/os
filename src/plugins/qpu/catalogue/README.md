@@ -2,15 +2,23 @@
 
 Description record (ISO/IEC/IEEE 15289) of the plugin `qpu-catalogue`.
 
-- **Purpose.** Keep qpu's nested catalogue and its novelties in Payload with no user input. Clause pages and module pages
-  (plugin-nested-docs parents) come from `textbook { nested: true }`; each novelty theorem becomes a post from
-  `textbook { theorem }`. Both are read from qpu's hosted MCP door.
+- **Licence.** This plugin is qpu's interface code, and everything it writes is built from qpu's answers. Both carry qpu's
+  licence, CC-BY-NC-ND-4.0, © Tsvetan Rouschev (https://uuidna.com/license). Each record it writes ends with the attribution
+  line taken from the `_meta.license` of the qpu answer it was built from, and an answer that carries no licence builds
+  nothing. qpu itself stays independent of Payload: it exports its answers, and this plugin maps them.
+- **Purpose.** Keep qpu's documentation, novelties and tools in Payload's default collections, with no user input:
+  - nested-docs pages for the clauses and modules (`textbook { nested: true }`);
+  - posts for the novelties (`textbook { theorem }`);
+  - categories for the toolboxes;
+  - ecommerce products for the MCP tools (`tools/list`), with the variant type `example` and one variant option and
+    variant per worked example (`textbook { category: 'tool' }`).
 - **Why a plugin of our own.** No Payload package reads an MCP server into collections.
-- **Interfaces.** `qpuCatalogue(options)` is a Payload `Plugin`; `syncCatalogue(payload, options)` runs the same work directly.
-  The options are the door's url, the tenant's domain, the target collection slugs, the novelty theorem keys and the cron.
-- **Schema contribution.** A read-only `receipt` group (address, sha256, theorems) on pages, posts and products, and the
-  job task `qpuCatalogue` scheduled on the `qpu` queue.
-- **Modularity (ISO/IEC 25010), as qpu's MCP practises it.** qpu's toolboxes are independent and every program is
-  content-addressed and sealed; this plugin likewise imports only `payload` and its own files (`mcp.ts`, `lexical.ts`), and
-  every document it writes carries the receipt of the sealed answer it was built from.
-- **Idempotence.** A document is found by slug and tenant, then updated or created; hooks see `context.disableRevalidate`.
+- **Interfaces.**
+  - `qpuCatalogue(options)` is a Payload `Plugin` that schedules the `qpuCatalogue` job.
+  - `run(options)` runs the sync once; `cli.ts` is its program (`pnpm run catalogue`).
+  - The writes reach os through a `Client`: `sdkClient` (@payloadcms/sdk over REST, for programs) or `mcpClient`
+    (@payloadcms/plugin-mcp's tools, for agents). `OS_VIA=mcp` selects plugin-mcp. Either way an admin's API key
+    (`OS_MCP_API_KEY`) signs the calls, so every collection's access and validation apply.
+- **Schema contribution.** None. A job's task slug is a text column.
+- **Idempotence.** Each record is found by its slug or value first, then updated or created.
+- **Modularity (ISO/IEC 25010), as qpu's MCP practises it.** It imports only `payload`, `@payloadcms/sdk` and its own files.

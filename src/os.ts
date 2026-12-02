@@ -80,8 +80,10 @@ export const os =
         tasks: host.jobs?.tasks ?? [],
       },
     }
-    // every plugin of the framework, in order, over the mounted configuration
-    let config = mounted
+    // every plugin of the framework is listed in config.plugins, where Payload 4 plugins find each other by slug (plugin-mcp keeps its
+    // sanitized options on its own entry there), and applied in order; buildConfig runs only the list it copied before os ran, so none
+    // runs twice
+    let config: Config = { ...mounted, plugins: [...(host.plugins ?? []), ...plugins] }
     for (const plugin of plugins) config = await plugin(config)
     return config
   }

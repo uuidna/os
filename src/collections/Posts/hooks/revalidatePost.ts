@@ -9,7 +9,8 @@ export const revalidatePost: CollectionAfterChangeHook<Post> = ({
   previousDoc,
   req: { payload, context },
 }) => {
-  if (!context.disableRevalidate) {
+  // Next caches only inside the Next server, so outside it (a program, the payload-mcp stdio server) there is nothing to revalidate
+  if (!context.disableRevalidate && process.env.NEXT_RUNTIME) {
     if (doc._status === 'published') {
       const path = `/posts/${doc.slug}`
 
@@ -33,7 +34,8 @@ export const revalidatePost: CollectionAfterChangeHook<Post> = ({
 }
 
 export const revalidateDelete: CollectionAfterDeleteHook<Post> = ({ doc, req: { context } }) => {
-  if (!context.disableRevalidate) {
+  // Next caches only inside the Next server, so outside it (a program, the payload-mcp stdio server) there is nothing to revalidate
+  if (!context.disableRevalidate && process.env.NEXT_RUNTIME) {
     const path = `/posts/${doc?.slug}`
 
     revalidatePath(path)

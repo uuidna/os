@@ -3,6 +3,28 @@
 
 export type Door = { url: string; headers?: Record<string, string> }
 
+/** The licence every qpu answer carries in _meta.license: what is built from the answer carries it too. */
+export type License = { spdx: string; url: string; copyright: string; address?: string }
+
+/** A qpu answer with the licence it carries. */
+export const callLicensed = async <T>(door: Door, name: string, args: Record<string, unknown>): Promise<{ result: T; license: License }> => {
+  const response = await fetch(door.url, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', ...door.headers },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }),
+  })
+  const text = await response.text()
+  const json = text.startsWith('event:') || text.startsWith('data:') ? text.split('\n').filter((l) => l.startsWith('data:')).at(-1)!.slice(5) : text
+  const envelope = JSON.parse(json) as { result?: { isError?: boolean; structuredContent?: T; _meta?: { license?: License } } }
+  const result = envelope.result
+  if (!result || result.isError || result.structuredContent === undefined) throw new Error(`${name}: no structured answer`)
+  if (!result._meta?.license?.spdx) throw new Error(`${name}: the answer carries no licence, so nothing is built from it`)
+  return { result: result.structuredContent, license: result._meta.license }
+}
+
+/** The attribution line a record built from a qpu answer carries, from that answer's own licence. */
+export const attribution = (l: License) => `${l.copyright} · ${l.spdx} (${l.url})${l.address ? ` · qpu answer ${l.address}` : ''}`
+
 export const callTool = async <T = unknown>(door: Door, name: string, args: Record<string, unknown>): Promise<T> => {
   const response = await fetch(door.url, {
     method: 'POST',
