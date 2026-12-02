@@ -1,30 +1,41 @@
-// The plugin's own MCP client: one JSON-RPC tools/call to qpu's hosted door, its answer read from JSON or from a server-sent event.
+// The plugin's own MCP client: one JSON-RPC tools/call over streamable HTTP, its answer read from structuredContent or from the JSON text
+// the tool returns, whether the server answers in JSON or in a server-sent event.
 
-export type McpAnswer<T> = { result: T; address: string | null; sha256: string | null; theorems: string[]; jsonLd: Record<string, unknown> | null }
+export type Door = { url: string; headers?: Record<string, string> }
 
-export const callTool = async <T>(url: string, name: string, args: Record<string, unknown>): Promise<McpAnswer<T>> => {
-  const response = await fetch(url, {
+export const callTool = async <T = unknown>(door: Door, name: string, args: Record<string, unknown>): Promise<T> => {
+  const response = await fetch(door.url, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+    headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', ...door.headers },
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }),
   })
-  if (!response.ok) throw new Error(`${name}: ${url} answered ${response.status}`)
+  if (!response.ok) throw new Error(`${name}: ${door.url} answered ${response.status} ${await response.text()}`)
   const text = await response.text()
-  // a streamable HTTP answer is one `data:` line; a plain one is the JSON itself
-  const json = text.startsWith('event:') || text.startsWith('data:') ? text.split('\n').find((l) => l.startsWith('data:'))!.slice(5) : text
+  const json = text.startsWith('event:') || text.startsWith('data:') ? text.split('\n').filter((l) => l.startsWith('data:')).at(-1)!.slice(5) : text
   const envelope = JSON.parse(json) as {
     error?: { message: string }
-    result?: { isError?: boolean; structuredContent?: T; _meta?: { proof?: { answer?: { address?: string; sha256?: string }; theorems?: string[] }; jsonLd?: Record<string, unknown> } }
+    result?: { isError?: boolean; structuredContent?: T; content?: { type: string; text?: string }[] }
   }
   if (envelope.error) throw new Error(`${name}: ${envelope.error.message}`)
   const result = envelope.result
-  if (!result || result.isError || result.structuredContent === undefined) throw new Error(`${name}: no structured answer`)
-  const proof = result._meta?.proof
-  return {
-    result: result.structuredContent,
-    address: proof?.answer?.address ?? null,
-    sha256: proof?.answer?.sha256 ?? null,
-    theorems: proof?.theorems ?? [],
-    jsonLd: result._meta?.jsonLd ?? null,
-  }
+  const textContent = result?.content?.find((c) => c.type === 'text')?.text
+  if (!result || result.isError) throw new Error(`${name}: ${textContent ?? 'refused'}`)
+  if (result.structuredContent !== undefined) return result.structuredContent
+  if (textContent === undefined) throw new Error(`${name}: no answer`)
+  // plugin-mcp answers in text: a sentence, then its documents as fenced JSON blocks, one per document
+  return jsonBlocks(textContent) as T
+}
+
+/** The fenced JSON blocks of a plugin-mcp text answer, each parsed, in order. */
+export const jsonBlocks = (text: string): unknown[] => [...text.matchAll(/```json\n([\s\S]*?)\n```/g)].map((m) => JSON.parse(m[1]!))
+
+export const listTools = async (door: Door) => {
+  const response = await fetch(door.url, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', ...door.headers },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
+  })
+  const text = await response.text()
+  const json = text.startsWith('event:') || text.startsWith('data:') ? text.split('\n').filter((l) => l.startsWith('data:')).at(-1)!.slice(5) : text
+  return (JSON.parse(json) as { result: { tools: { name: string; description?: string }[] } }).result.tools
 }

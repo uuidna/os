@@ -35,8 +35,14 @@ import { getServerSideURL } from '@/utilities/getURL'
 
 const SITE = 'uuidna'
 
-// the catalogue is read over MCP and written only through the admin and the seeds: every built-in tool that writes is off
-const READ_ONLY = { create: false, delete: false, duplicate: false, update: false, restoreVersion: false } as const
+// MCP writes create and update only, and every collection's own access decides who may; deleting, duplicating and restoring stay
+// with people in the admin
+const MCP_TOOLS = { delete: false, duplicate: false, restoreVersion: false } as const
+// every collection the configuration holds, so none is exposed with the default tools; payload-* are Payload's own
+const MCP_COLLECTIONS = [
+  'folders', 'tenants', 'pages', 'posts', 'media', 'categories', 'users', 'redirects', 'forms', 'form-submissions', 'search', 'addresses',
+  'variants', 'variantTypes', 'variantOptions', 'products', 'carts', 'orders', 'transactions', 'exports', 'imports',
+] as const
 
 const generateTitle: GenerateTitle<Page | Post | Product> = ({ doc }) => (doc?.title ? `${doc.title} | ${SITE}` : SITE)
 
@@ -141,9 +147,9 @@ export const plugins: Plugin[] = [
   }),
   // the catalogue served over MCP: products are qpu's tools, variants their usable quantum processing variants
   mcpPlugin({
-    collections: Object.fromEntries(
-      (['pages', 'posts', 'products', 'variants', 'variantTypes', 'variantOptions', 'categories', 'search'] as const).map((slug) => [slug, { tools: READ_ONLY }]),
-    ),
+    // only an admin uses MCP; every collection's own access still decides each call
+    access: ({ req }) => Boolean((req.user as { roles?: string[] } | null)?.roles?.includes('admin')),
+    collections: Object.fromEntries(MCP_COLLECTIONS.map((slug) => [slug, { tools: MCP_TOOLS }])),
   }),
   // customers and products mirrored in Stripe; payments themselves run through plugin-ecommerce's Stripe adapter
   stripePlugin({

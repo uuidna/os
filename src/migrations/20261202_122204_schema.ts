@@ -324,9 +324,6 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	\`tenant_id\` text(36),
   	\`published_at\` text,
   	\`parent_id\` text(36),
-  	\`receipt_address\` text,
-  	\`receipt_sha256\` text,
-  	\`receipt_theorems\` text,
   	\`updated_at\` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) NOT NULL,
   	\`created_at\` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) NOT NULL,
   	FOREIGN KEY (\`tenant_id\`) REFERENCES \`tenants\`(\`id\`) ON UPDATE no action ON DELETE set null,
@@ -335,7 +332,6 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   `)
   await db.run(sql`CREATE INDEX \`pages_tenant_idx\` ON \`pages\` (\`tenant_id\`);`)
   await db.run(sql`CREATE INDEX \`pages_parent_idx\` ON \`pages\` (\`parent_id\`);`)
-  await db.run(sql`CREATE INDEX \`pages_receipt_receipt_address_idx\` ON \`pages\` (\`receipt_address\`);`)
   await db.run(sql`CREATE INDEX \`pages_updated_at_idx\` ON \`pages\` (\`updated_at\`);`)
   await db.run(sql`CREATE INDEX \`pages_created_at_idx\` ON \`pages\` (\`created_at\`);`)
   await db.run(sql`CREATE TABLE \`pages_locales\` (
@@ -606,9 +602,6 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	\`version_tenant_id\` text(36),
   	\`version_published_at\` text,
   	\`version_parent_id\` text(36),
-  	\`version_receipt_address\` text,
-  	\`version_receipt_sha256\` text,
-  	\`version_receipt_theorems\` text,
   	\`version_updated_at\` text,
   	\`version_created_at\` text,
   	\`created_at\` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) NOT NULL,
@@ -624,7 +617,6 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   await db.run(sql`CREATE INDEX \`_pages_v_parent_idx\` ON \`_pages_v\` (\`parent_id\`);`)
   await db.run(sql`CREATE INDEX \`_pages_v_version_version_tenant_idx\` ON \`_pages_v\` (\`version_tenant_id\`);`)
   await db.run(sql`CREATE INDEX \`_pages_v_version_version_parent_idx\` ON \`_pages_v\` (\`version_parent_id\`);`)
-  await db.run(sql`CREATE INDEX \`_pages_v_version_receipt_version_receipt_address_idx\` ON \`_pages_v\` (\`version_receipt_address\`);`)
   await db.run(sql`CREATE INDEX \`_pages_v_version_version_updated_at_idx\` ON \`_pages_v\` (\`version_updated_at\`);`)
   await db.run(sql`CREATE INDEX \`_pages_v_version_version_created_at_idx\` ON \`_pages_v\` (\`version_created_at\`);`)
   await db.run(sql`CREATE INDEX \`_pages_v_created_at_idx\` ON \`_pages_v\` (\`created_at\`);`)
@@ -699,9 +691,6 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	\`tenant_id\` text(36),
   	\`hero_image_id\` text(36),
   	\`published_at\` text,
-  	\`receipt_address\` text,
-  	\`receipt_sha256\` text,
-  	\`receipt_theorems\` text,
   	\`updated_at\` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) NOT NULL,
   	\`created_at\` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) NOT NULL,
   	FOREIGN KEY (\`tenant_id\`) REFERENCES \`tenants\`(\`id\`) ON UPDATE no action ON DELETE set null,
@@ -710,7 +699,6 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   `)
   await db.run(sql`CREATE INDEX \`posts_tenant_idx\` ON \`posts\` (\`tenant_id\`);`)
   await db.run(sql`CREATE INDEX \`posts_hero_image_idx\` ON \`posts\` (\`hero_image_id\`);`)
-  await db.run(sql`CREATE INDEX \`posts_receipt_receipt_address_idx\` ON \`posts\` (\`receipt_address\`);`)
   await db.run(sql`CREATE INDEX \`posts_updated_at_idx\` ON \`posts\` (\`updated_at\`);`)
   await db.run(sql`CREATE INDEX \`posts_created_at_idx\` ON \`posts\` (\`created_at\`);`)
   await db.run(sql`CREATE TABLE \`posts_locales\` (
@@ -770,9 +758,6 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	\`version_tenant_id\` text(36),
   	\`version_hero_image_id\` text(36),
   	\`version_published_at\` text,
-  	\`version_receipt_address\` text,
-  	\`version_receipt_sha256\` text,
-  	\`version_receipt_theorems\` text,
   	\`version_updated_at\` text,
   	\`version_created_at\` text,
   	\`created_at\` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) NOT NULL,
@@ -788,7 +773,6 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   await db.run(sql`CREATE INDEX \`_posts_v_parent_idx\` ON \`_posts_v\` (\`parent_id\`);`)
   await db.run(sql`CREATE INDEX \`_posts_v_version_version_tenant_idx\` ON \`_posts_v\` (\`version_tenant_id\`);`)
   await db.run(sql`CREATE INDEX \`_posts_v_version_version_hero_image_idx\` ON \`_posts_v\` (\`version_hero_image_id\`);`)
-  await db.run(sql`CREATE INDEX \`_posts_v_version_receipt_version_receipt_address_idx\` ON \`_posts_v\` (\`version_receipt_address\`);`)
   await db.run(sql`CREATE INDEX \`_posts_v_version_version_updated_at_idx\` ON \`_posts_v\` (\`version_updated_at\`);`)
   await db.run(sql`CREATE INDEX \`_posts_v_version_version_created_at_idx\` ON \`_posts_v\` (\`version_created_at\`);`)
   await db.run(sql`CREATE INDEX \`_posts_v_created_at_idx\` ON \`_posts_v\` (\`created_at\`);`)
@@ -2362,9 +2346,6 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	\`price_in_g_b_p\` numeric,
   	\`stripe_i_d\` text,
   	\`skip_sync\` integer,
-  	\`receipt_address\` text,
-  	\`receipt_sha256\` text,
-  	\`receipt_theorems\` text,
   	\`updated_at\` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) NOT NULL,
   	\`created_at\` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) NOT NULL,
   	\`deleted_at\` text,
@@ -2372,7 +2353,6 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   );
   `)
   await db.run(sql`CREATE INDEX \`products_tenant_idx\` ON \`products\` (\`tenant_id\`);`)
-  await db.run(sql`CREATE INDEX \`products_receipt_receipt_address_idx\` ON \`products\` (\`receipt_address\`);`)
   await db.run(sql`CREATE INDEX \`products_updated_at_idx\` ON \`products\` (\`updated_at\`);`)
   await db.run(sql`CREATE INDEX \`products_created_at_idx\` ON \`products\` (\`created_at\`);`)
   await db.run(sql`CREATE INDEX \`products_deleted_at_idx\` ON \`products\` (\`deleted_at\`);`)
@@ -2542,9 +2522,6 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	\`version_price_in_g_b_p\` numeric,
   	\`version_stripe_i_d\` text,
   	\`version_skip_sync\` integer,
-  	\`version_receipt_address\` text,
-  	\`version_receipt_sha256\` text,
-  	\`version_receipt_theorems\` text,
   	\`version_updated_at\` text,
   	\`version_created_at\` text,
   	\`version_deleted_at\` text,
@@ -2559,7 +2536,6 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   `)
   await db.run(sql`CREATE INDEX \`_products_v_parent_idx\` ON \`_products_v\` (\`parent_id\`);`)
   await db.run(sql`CREATE INDEX \`_products_v_version_version_tenant_idx\` ON \`_products_v\` (\`version_tenant_id\`);`)
-  await db.run(sql`CREATE INDEX \`_products_v_version_receipt_version_receipt_address_idx\` ON \`_products_v\` (\`version_receipt_address\`);`)
   await db.run(sql`CREATE INDEX \`_products_v_version_version_updated_at_idx\` ON \`_products_v\` (\`version_updated_at\`);`)
   await db.run(sql`CREATE INDEX \`_products_v_version_version_created_at_idx\` ON \`_products_v\` (\`version_created_at\`);`)
   await db.run(sql`CREATE INDEX \`_products_v_version_version_deleted_at_idx\` ON \`_products_v\` (\`version_deleted_at\`);`)

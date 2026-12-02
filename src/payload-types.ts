@@ -543,22 +543,6 @@ export interface Product {
   slug: string;
   stripeID?: string | null;
   skipSync?: boolean | null;
-  /**
-   * The quantum receipt this document was built from.
-   */
-  receipt?: {
-    address?: string | null;
-    sha256?: string | null;
-    theorems?:
-      | {
-          [k: string]: unknown;
-        }
-      | unknown[]
-      | string
-      | number
-      | boolean
-      | null;
-  };
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -771,22 +755,6 @@ export interface Page {
         id?: string | null;
       }[]
     | null;
-  /**
-   * The quantum receipt this document was built from.
-   */
-  receipt?: {
-    address?: string | null;
-    sha256?: string | null;
-    theorems?:
-      | {
-          [k: string]: unknown;
-        }
-      | unknown[]
-      | string
-      | number
-      | boolean
-      | null;
-  };
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -828,22 +796,6 @@ export interface Post {
       }[]
     | null;
   slug: string;
-  /**
-   * The quantum receipt this document was built from.
-   */
-  receipt?: {
-    address?: string | null;
-    sha256?: string | null;
-    theorems?:
-      | {
-          [k: string]: unknown;
-        }
-      | unknown[]
-      | string
-      | number
-      | boolean
-      | null;
-  };
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -1918,13 +1870,6 @@ export interface PagesSelect<T extends boolean = true> {
         label?: T;
         id?: T;
       };
-  receipt?:
-    | T
-    | {
-        address?: T;
-        sha256?: T;
-        theorems?: T;
-      };
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
@@ -2076,13 +2021,6 @@ export interface PostsSelect<T extends boolean = true> {
         name?: T;
       };
   slug?: T;
-  receipt?:
-    | T
-    | {
-        address?: T;
-        sha256?: T;
-        theorems?: T;
-      };
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
@@ -2511,13 +2449,6 @@ export interface ProductsSelect<T extends boolean = true> {
   slug?: T;
   stripeID?: T;
   skipSync?: T;
-  receipt?:
-    | T
-    | {
-        address?: T;
-        sha256?: T;
-        theorems?: T;
-      };
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
@@ -3155,9 +3086,9 @@ export interface TaskCreateCollectionImport {
 export interface TaskQpuCatalogue {
   input?: unknown;
   output: {
-    clauses?: number | null;
+    products?: number | null;
+    variants?: number | null;
     pages?: number | null;
-    novelties?: number | null;
   };
 }
 /**

@@ -2262,27 +2262,6 @@
           "notNull": false,
           "autoincrement": false
         },
-        "receipt_address": {
-          "name": "receipt_address",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "receipt_sha256": {
-          "name": "receipt_sha256",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "receipt_theorems": {
-          "name": "receipt_theorems",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
         "updated_at": {
           "name": "updated_at",
           "type": "text",
@@ -2312,13 +2291,6 @@
           "name": "pages_parent_idx",
           "columns": [
             "parent_id"
-          ],
-          "isUnique": false
-        },
-        "pages_receipt_receipt_address_idx": {
-          "name": "pages_receipt_receipt_address_idx",
-          "columns": [
-            "receipt_address"
           ],
           "isUnique": false
         },
@@ -4283,27 +4255,6 @@
           "notNull": false,
           "autoincrement": false
         },
-        "version_receipt_address": {
-          "name": "version_receipt_address",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "version_receipt_sha256": {
-          "name": "version_receipt_sha256",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "version_receipt_theorems": {
-          "name": "version_receipt_theorems",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
         "version_updated_at": {
           "name": "version_updated_at",
           "type": "text",
@@ -4375,13 +4326,6 @@
           "name": "_pages_v_version_version_parent_idx",
           "columns": [
             "version_parent_id"
-          ],
-          "isUnique": false
-        },
-        "_pages_v_version_receipt_version_receipt_address_idx": {
-          "name": "_pages_v_version_receipt_version_receipt_address_idx",
-          "columns": [
-            "version_receipt_address"
           ],
           "isUnique": false
         },
@@ -4988,27 +4932,6 @@
           "notNull": false,
           "autoincrement": false
         },
-        "receipt_address": {
-          "name": "receipt_address",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "receipt_sha256": {
-          "name": "receipt_sha256",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "receipt_theorems": {
-          "name": "receipt_theorems",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
         "updated_at": {
           "name": "updated_at",
           "type": "text",
@@ -5038,13 +4961,6 @@
           "name": "posts_hero_image_idx",
           "columns": [
             "hero_image_id"
-          ],
-          "isUnique": false
-        },
-        "posts_receipt_receipt_address_idx": {
-          "name": "posts_receipt_receipt_address_idx",
-          "columns": [
-            "receipt_address"
           ],
           "isUnique": false
         },
@@ -5509,27 +5425,6 @@
           "notNull": false,
           "autoincrement": false
         },
-        "version_receipt_address": {
-          "name": "version_receipt_address",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "version_receipt_sha256": {
-          "name": "version_receipt_sha256",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "version_receipt_theorems": {
-          "name": "version_receipt_theorems",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
         "version_updated_at": {
           "name": "version_updated_at",
           "type": "text",
@@ -5601,13 +5496,6 @@
           "name": "_posts_v_version_version_hero_image_idx",
           "columns": [
             "version_hero_image_id"
-          ],
-          "isUnique": false
-        },
-        "_posts_v_version_receipt_version_receipt_address_idx": {
-          "name": "_posts_v_version_receipt_version_receipt_address_idx",
-          "columns": [
-            "version_receipt_address"
           ],
           "isUnique": false
         },
@@ -16718,27 +16606,6 @@
           "notNull": false,
           "autoincrement": false
         },
-        "receipt_address": {
-          "name": "receipt_address",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "receipt_sha256": {
-          "name": "receipt_sha256",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "receipt_theorems": {
-          "name": "receipt_theorems",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
         "updated_at": {
           "name": "updated_at",
           "type": "text",
@@ -16768,13 +16635,6 @@
           "name": "products_tenant_idx",
           "columns": [
             "tenant_id"
-          ],
-          "isUnique": false
-        },
-        "products_receipt_receipt_address_idx": {
-          "name": "products_receipt_receipt_address_idx",
-          "columns": [
-            "receipt_address"
           ],
           "isUnique": false
         },
@@ -18029,27 +17889,6 @@
           "notNull": false,
           "autoincrement": false
         },
-        "version_receipt_address": {
-          "name": "version_receipt_address",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "version_receipt_sha256": {
-          "name": "version_receipt_sha256",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "version_receipt_theorems": {
-          "name": "version_receipt_theorems",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
         "version_updated_at": {
           "name": "version_updated_at",
           "type": "text",
@@ -18121,13 +17960,6 @@
           "name": "_products_v_version_version_tenant_idx",
           "columns": [
             "version_tenant_id"
-          ],
-          "isUnique": false
-        },
-        "_products_v_version_receipt_version_receipt_address_idx": {
-          "name": "_products_v_version_receipt_version_receipt_address_idx",
-          "columns": [
-            "version_receipt_address"
           ],
           "isUnique": false
         },
@@ -24692,6 +24524,6 @@
   "internal": {
     "indexes": {}
   },
-  "id": "2fb28389-80d0-4c9b-a3ca-63e8c9bcfd2e",
+  "id": "f2b896c1-76ae-433a-9cd5-db992be5f110",
   "prevId": "00000000-0000-0000-0000-000000000000"
 }
