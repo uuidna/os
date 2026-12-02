@@ -1,0 +1,13 @@
+{
+  "source": "qpu metrics {} over MCP (qpu.uuidna.com), 2026-12-02T11:16:07.174Z",
+  "security": {
+    "unit": "the exponent of 2",
+    "address": { "bits": 122, "preimage": { "classical": 122, "grover": 61 }, "collision": { "classical": 61, "quantum": "122/3" }, "floor": 128, "meetsFloor": false },
+    "digest": { "bits": 256, "preimage": { "classical": 256, "grover": 128 }, "collision": { "classical": 128, "quantum": "256/3" }, "floor": 128, "meetsFloor": true },
+    "theorems": ["textbook_grover_search", "textbook_tamper_detected"]
+  },
+  "register": { "digits": 32, "hexbit": 4, "bits": 128, "version": 4, "gateway": 2, "free": 122, "formula": "32 * 4 - 4 - 2 = 122", "theorem": "textbook_hexbit_gateway_ftl" },
+  "capacity": { "theorem": "textbook_capacity_conserved", "holds": true, "evidence": "122 + 0 = 122; 122 = 122; 122 = 122", "coin": "f4827920-6282-7019-a18c-4f357720f345" },
+  "shards": { "count": 16, "theorems": ["textbook_shards_cover", "textbook_shards_disjoint"] },
+  "bytes": { "theorem": "textbook_chain_bits", "says": "eight bits to a byte is the handle, and that handle is the SKU" }
+}

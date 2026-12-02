@@ -1,33 +1,37 @@
+// The quantum computer OS interface: Payload 4's website template as the architecture, merged with its ecommerce template and served by
+// its with-cloudflare-d1 runtime (one Worker, one D1 database, one R2 bucket) for every uuidna repository.
 import fs from 'fs'
 import path from 'path'
-import { sqliteD1Adapter } from '@payloadcms/db-d1-sqlite'
-import { lexicalEditor } from '@payloadcms/richtext-lexical'
-import { buildConfig } from 'payload'
 import { fileURLToPath } from 'url'
-import { CloudflareContext, getCloudflareContext } from '@opennextjs/cloudflare'
-import { GetPlatformProxyOptions } from 'wrangler'
-import { r2Storage } from '@payloadcms/storage-r2'
 
-import { Users } from './collections/Users'
+import { sqliteD1Adapter } from '@payloadcms/db-d1-sqlite'
+import { resendAdapter } from '@payloadcms/email-resend'
+import { r2Storage } from '@payloadcms/storage-r2'
+import { type CloudflareContext, getCloudflareContext } from '@opennextjs/cloudflare'
+import { buildConfig, type PayloadRequest } from 'payload'
+import type { GetPlatformProxyOptions } from 'wrangler'
+
+import { Categories } from './collections/Categories'
 import { Media } from './collections/Media'
-import migrations from './db/migrations'
+import { Pages } from './collections/Pages'
+import { Posts } from './collections/Posts'
+import { Users } from './collections/Users'
+import { defaultLexical } from './fields/defaultLexical'
+import { Footer } from './Footer/config'
+import { Header } from './Header/config'
+import { plugins } from './plugins'
+import { ID_TYPE, requireSecret } from './quantum'
+import { getServerSideURL } from './utilities/getURL'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
 const realpath = (value: string) => (fs.existsSync(value) ? fs.realpathSync(value) : undefined)
-
-const isCLI = process.argv.some((value) => realpath(value).endsWith(path.join('payload', 'bin.js')))
+const isCLI = process.argv.some((value) => realpath(value)?.endsWith(path.join('payload', 'bin.js')))
 const isProduction = process.env.NODE_ENV === 'production'
 
-const createLog =
-  (level: string, fn: typeof console.log) => (objOrMsg: object | string, msg?: string) => {
-    if (typeof objOrMsg === 'string') {
-      fn(JSON.stringify({ level, msg: objOrMsg }))
-    } else {
-      fn(JSON.stringify({ level, ...objOrMsg, msg: msg ?? (objOrMsg as { msg?: string }).msg }))
-    }
-  }
-
+// Workers have no pino-pretty: production logs go through console.* as JSON, as the with-cloudflare-d1 template does
+const createLog = (level: string, fn: typeof console.log) => (objOrMsg: object | string, msg?: string) =>
+  fn(JSON.stringify(typeof objOrMsg === 'string' ? { level, msg: objOrMsg } : { level, ...objOrMsg, msg: msg ?? (objOrMsg as { msg?: string }).msg }))
 const cloudflareLogger = {
   level: process.env.PAYLOAD_LOG_LEVEL || 'info',
   trace: createLog('trace', console.debug),
@@ -37,45 +41,72 @@ const cloudflareLogger = {
   error: createLog('error', console.error),
   fatal: createLog('fatal', console.error),
   silent: () => {},
-} as any // Use PayloadLogger type when it's exported
+} as any
 
-const cloudflare =
-  isCLI || !isProduction
-    ? await getCloudflareContextFromWrangler()
-    : await getCloudflareContext({ async: true })
+const cloudflare = isCLI || !isProduction ? await getCloudflareContextFromWrangler() : await getCloudflareContext({ async: true })
 
 export default buildConfig({
   admin: {
+    importMap: { baseDir: path.resolve(dirname) },
     user: Users.slug,
-    importMap: {
-      baseDir: path.resolve(dirname),
+    livePreview: {
+      breakpoints: [
+        { label: 'Mobile', name: 'mobile', width: 375, height: 667 },
+        { label: 'Tablet', name: 'tablet', width: 768, height: 1024 },
+        { label: 'Desktop', name: 'desktop', width: 1440, height: 900 },
+      ],
     },
   },
-  collections: [Users, Media],
-  editor: lexicalEditor(),
-  secret: process.env.PAYLOAD_SECRET || '',
-  typescript: {
-    outputFile: path.resolve(dirname, 'payload-types.ts'),
-  },
-  db: sqliteD1Adapter({
-    binding: cloudflare.env.D1,
-  }),
-  logger: isProduction ? cloudflareLogger : undefined,
-  storage: [
-    r2Storage({
-      bucket: cloudflare.env.R2,
-      collections: { media: true },
-    }),
+  editor: defaultLexical,
+  // every document is addressed by a UUID, as qpu's registers are (textbook_hexbit_gateway_ftl); an id is an address, never a secret
+  // push is off: the frozen migration is the only way the schema reaches a database, in development as in production
+  db: sqliteD1Adapter({ binding: cloudflare.env.D1, idType: ID_TYPE, push: false }),
+  collections: [
+    { slug: 'folders', folders: true, admin: { useAsTitle: 'name' }, fields: [{ name: 'name', type: 'text', required: true, label: 'Folder Name' }] },
+    {
+      slug: 'tenants',
+      admin: { useAsTitle: 'name', group: 'Tenants' },
+      access: { read: () => true },
+      fields: [
+        { name: 'name', type: 'text', required: true },
+        { name: 'domain', type: 'text', required: true, unique: true, index: true },
+        { name: 'slug', type: 'text', required: true, unique: true, index: true },
+      ],
+    },
+    Pages,
+    Posts,
+    Media,
+    Categories,
+    Users,
   ],
+  // content is localized; in D1 a locale is a text column, so a locale added here later changes no schema
+  localization: { locales: [{ code: 'en', label: 'English' }], defaultLocale: 'en', fallback: true },
+  cors: [getServerSideURL()].filter(Boolean),
+  globals: [Header, Footer],
+  plugins,
+  // the secret signs every token: below 256 bits it would not meet the post-quantum floor, so the start refuses it (textbook_grover_search)
+  secret: isCLI && process.env.PAYLOAD_SECRET === 'ignore' ? 'ignore' : requireSecret('PAYLOAD_SECRET', process.env.PAYLOAD_SECRET),
+  typescript: { outputFile: path.resolve(dirname, 'payload-types.ts') },
+  logger: isProduction ? cloudflareLogger : undefined,
+  email: process.env.RESEND_API_KEY
+    ? resendAdapter({ apiKey: process.env.RESEND_API_KEY, defaultFromAddress: process.env.EMAIL_FROM ?? 'no-reply@uuidna.com', defaultFromName: 'uuidna' })
+    : undefined,
+  storage: [r2Storage({ bucket: cloudflare.env.R2, collections: { media: true } })],
+  jobs: {
+    access: {
+      run: ({ req }: { req: PayloadRequest }): boolean => {
+        if (req.user) return true
+        const cron = process.env.CRON_SECRET
+        return Boolean(cron) && req.headers.get('authorization') === `Bearer ${cron}`
+      },
+    },
+    tasks: [],
+  },
 })
 
-// Adapted from https://github.com/opennextjs/opennextjs-cloudflare/blob/d00b3a13e42e65aad76fba41774815726422cc39/packages/cloudflare/src/api/cloudflare-context.ts#L328C36-L328C46
+// Adapted from the with-cloudflare-d1 template: the CLI and development reach the bindings through wrangler's platform proxy
 function getCloudflareContextFromWrangler(): Promise<CloudflareContext> {
-  return import(/* webpackIgnore: true */ `${'__wrangler'.replaceAll('_', '')}`).then(
-    ({ getPlatformProxy }) =>
-      getPlatformProxy({
-        environment: process.env.CLOUDFLARE_ENV,
-        remoteBindings: isProduction,
-      } satisfies GetPlatformProxyOptions),
+  return import(/* webpackIgnore: true */ `${'__wrangler'.replaceAll('_', '')}`).then(({ getPlatformProxy }) =>
+    getPlatformProxy({ environment: process.env.CLOUDFLARE_ENV, remoteBindings: isProduction } satisfies GetPlatformProxyOptions),
   )
 }
