@@ -27,3 +27,6 @@ node_modules/
 .dev.vars*
 !.dev.vars.example
 tsconfig.tsbuildinfo
+
+# every step's log, in any environment (scripts/log.mjs), kept for the next processing and never committed
+/logs/

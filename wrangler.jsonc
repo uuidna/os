@@ -14,6 +14,24 @@
   // Payload's jobs (scheduled publishing, the qpu catalogue) run on this trigger; every five minutes is a chosen cadence, not a
   // theorem's (src/quantum OWED: jobs cadence)
   "triggers": { "crons": ["*/5 * * * *"] },
+  // Workers Logs and traces, every invocation sampled and persisted, with issue detection
+  "observability": {
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1,
+      "invocation_logs": true,
+      "persist": true,
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 1,
+      "persist": true,
+    },
+    // Workers Issues: production failures detected and grouped (wrangler 4.134.0 or later)
+    "issues": {
+      "enabled": true,
+    },
+  },
   "assets": {
     "directory": ".open-next/assets",
     "binding": "ASSETS",

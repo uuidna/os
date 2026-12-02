@@ -57,7 +57,6 @@
     "test": "pnpm run test:int && pnpm run test:e2e",
     "test:e2e": "cross-env NODE_OPTIONS=\"--no-deprecation --import=tsx/esm\" playwright test --config=playwright.config.ts",
     "test:int": "cross-env NODE_OPTIONS=--no-deprecation vitest run --config ./vitest.config.mts",
-    "seed": "cross-env NODE_OPTIONS=--no-deprecation payload run src/seed/index.ts",
     "gate:schema": "node scripts/schema-gate.mjs",
     "catalogue": "cross-env NODE_OPTIONS=--no-deprecation tsx src/plugins/qpu/catalogue/cli.ts"
   },
@@ -147,7 +146,7 @@
     "typescript": "6.0.3",
     "vite-tsconfig-paths": "6.0.5",
     "vitest": "5.0.1",
-    "wrangler": "~4.116.0"
+    "wrangler": "~4.170.0"
   },
   "engines": {
     "node": "^24.22.3 || >=26.13.1",
