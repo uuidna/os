@@ -35,7 +35,7 @@ export type QpuCatalogueOptions = {
 }
 
 export const DEFAULTS = {
-  qpuUrl: 'https://qpu.uuidna.com/api/mcp',
+  qpuUrl: 'https://qpu.uuidna.com/mcp',
   osUrl: process.env.NEXT_PUBLIC_SERVER_URL ?? 'http://localhost:3000',
   via: 'sdk' as 'sdk' | 'mcp' | 'stdio',
   apiKeyEnv: 'OS_MCP_API_KEY',
