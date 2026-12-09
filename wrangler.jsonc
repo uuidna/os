@@ -10,6 +10,10 @@
     // Allow to fetch URLs in your app
     // see https://developers.cloudflare.com/workers/configuration/compatibility-flags/#global-fetch-strictly-public
     "global_fetch_strictly_public",
+    // Post-quantum Web Crypto: ML-KEM-768/1024 and ML-DSA-44/65/87, encapsulate/decapsulate, getPublicKey(),
+    // SubtleCrypto.supports() and AKP JWKs (CNSA 2.0 uses ML-KEM-1024 and ML-DSA-87)
+    // see https://developers.cloudflare.com/workers/runtime-apis/web-crypto/#modern-algorithms
+    "webcrypto_modern_algorithms",
   ],
   // Payload's jobs (scheduled publishing, the qpu catalogue) run on this trigger; every five minutes is a chosen cadence, not a
   // theorem's (src/quantum OWED: jobs cadence)
