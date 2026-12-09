@@ -30,3 +30,10 @@ tsconfig.tsbuildinfo
 
 # every step's log, in any environment (scripts/log.mjs), kept for the next processing and never committed
 /logs/
+
+# skills:start
+.agents/skills/
+.claude/skills/cms-migration
+.claude/skills/github-issues
+.claude/skills/payload
+# skills:end
