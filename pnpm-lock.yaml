@@ -8,6 +8,9 @@ importers:
 
   .:
     dependencies:
+      '@cloudflare/codemode':
+        specifier: 0.5.7
+        version: 0.5.7(zod@4.6.7)
       '@opennextjs/cloudflare':
         specifier: ^1.11.0
         version: 1.20.19(next@16.4.6(@babel/core@7.29.16)(@opentelemetry/api@1.10.0)(@playwright/test@1.63.0)(@types/node@24.12.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.77.4))(wrangler@4.170.0(@types/node@24.12.3)(vitest@5.0.1(@opentelemetry/api@1.10.0)(@types/node@24.12.3)(happy-dom@21.0.4)(jsdom@28.0.0)(vite@7.3.8(@types/node@24.12.3)(jiti@2.7.0)(lightningcss@1.30.2)(sass@1.77.4)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))))
@@ -631,6 +634,23 @@ packages:
 
   '@borewit/text-codec@0.2.3':
     resolution: {integrity: sha512-49CycTz1aAZmvFcwkeFyhud1HUmRIB5Tabf7ALV+VA4Iu85MTfz2cUwzPagMFAdVBvrWdkCxG67I30tUwwpKsw==}
+
+  '@cloudflare/codemode@0.5.7':
+    resolution: {integrity: sha512-wRjpLP0f7AmHmBf62+KpfN3E2kRr9UV+xEw0qj6qbXbe9S/mRBAkkzlpYHsDT0zma21EfFVnWbLH2EBwMjse7g==}
+    peerDependencies:
+      '@modelcontextprotocol/sdk': ^1.25.0
+      '@tanstack/ai': '>=0.8.0 <2.0.0'
+      ai: ^6.0.0 || ^7.0.0
+      zod: ^4.0.0
+    peerDependenciesMeta:
+      '@modelcontextprotocol/sdk':
+        optional: true
+      '@tanstack/ai':
+        optional: true
+      ai:
+        optional: true
+      zod:
+        optional: true
 
   '@cloudflare/kv-asset-handler@0.5.1':
     resolution: {integrity: sha512-48OysfSW3MkQY1XjkhkpPkgrEkOvgfoyHzA2eyX5wpzFpijC02uWigv3hkNdJdT3C7ybW/U17yYHXeR68pLeww==}
@@ -8310,6 +8330,13 @@ snapshots:
       '@babel/helper-validator-identifier': 7.29.7
 
   '@borewit/text-codec@0.2.3': {}
+
+  '@cloudflare/codemode@0.5.7(zod@4.6.7)':
+    dependencies:
+      '@types/json-schema': 7.0.15
+      acorn: 8.19.0
+    optionalDependencies:
+      zod: 4.6.7
 
   '@cloudflare/kv-asset-handler@0.5.1': {}
 
