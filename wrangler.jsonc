@@ -48,6 +48,9 @@
       "remote": true,
     },
   ],
+  // The sandbox of the MCP `code` tool (src/plugins/mcp/code): each run is a Dynamic Worker with no network.
+  // https://developers.cloudflare.com/dynamic-workers/
+  "worker_loaders": [{ "binding": "LOADER" }],
   "services": [
     // the Worker bound to itself: the Cron Trigger runs each job queue through it, as its own request (worker.ts)
     { "binding": "WORKER_SELF_REFERENCE", "service": "os" },

@@ -24,11 +24,13 @@ import { isAdmin } from '@/access/isAdmin'
 import { isDocumentOwner } from '@/access/isDocumentOwner'
 import { ProductsCollection } from '@/collections/Products'
 import { localizeContent } from '@/plugins/localize/content'
+import { mcpCode } from '@/plugins/mcp/code'
 import { publishApproval } from '@/plugins/publish/approval'
-import { qpuCatalogue } from '@/plugins/qpu/catalogue'
+import { DEFAULTS as QPU_CATALOGUE, qpuCatalogue } from '@/plugins/qpu/catalogue'
+import { callTool as callQpuTool, listTools as listQpuTools } from '@/plugins/qpu/catalogue/mcp'
 import { revalidateRedirects } from '@/hooks/revalidateRedirects'
 import type { Page, Post, Product } from '@/payload-types'
-import { secret } from '@/quantum'
+import { secret, SHARDS } from '@/quantum'
 import { beforeSyncWithSearch } from '@/search/beforeSync'
 import { searchFields } from '@/search/fieldOverrides'
 import { getServerSideURL } from '@/utilities/getURL'
@@ -62,6 +64,17 @@ const richConfirmation = lexicalEditor({
 
 /** The collections every tenant (uuidna.com, qpu.uuidna.com, every repository's site) holds its own documents in. */
 const TENANT_COLLECTIONS = ['pages', 'posts', 'media', 'categories', 'products', 'forms', 'form-submissions', 'redirects', 'search'] as const
+
+// only an admin uses MCP; every collection's own access still decides each call
+const mcpAccess = ({ req }: { req: { user?: unknown } }) => Boolean((req.user as { roles?: string[] } | null)?.roles?.includes('admin'))
+const QPU_DOOR = { url: QPU_CATALOGUE.qpuUrl }
+// the MCP `code` tool (Cloudflare Code Mode) and the shard endpoint of its self-binding wave
+const code = mcpCode({
+  access: mcpAccess,
+  callTool: (tool, args) => callQpuTool(QPU_DOOR, tool, args ?? {}),
+  doors: () => listQpuTools(QPU_DOOR),
+  shards: SHARDS,
+})
 
 export const plugins: Plugin[] = [
   redirectsPlugin({
@@ -147,10 +160,11 @@ export const plugins: Plugin[] = [
   }),
   // the catalogue served over MCP: products are qpu's tools, variants their usable quantum processing variants
   mcpPlugin({
-    // only an admin uses MCP; every collection's own access still decides each call
-    access: ({ req }) => Boolean((req.user as { roles?: string[] } | null)?.roles?.includes('admin')),
+    access: mcpAccess,
     collections: Object.fromEntries(MCP_COLLECTIONS.map((slug) => [slug, { tools: MCP_TOOLS }])),
+    tools: { code: code.tool },
   }),
+  code.plugin,
   // customers and products mirrored in Stripe; payments themselves run through plugin-ecommerce's Stripe adapter
   stripePlugin({
     stripeSecretKey: process.env.STRIPE_SECRET_KEY ?? '',
