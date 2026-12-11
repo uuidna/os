@@ -119,7 +119,7 @@ KV is the right durable, global, content-addressed store: values up to 25 MiB, a
 - The hash cache lives in KV, so no Payload collection or field is needed.
 
 ### Gaps
-- I did not fetch R2 pricing in this session. From memory, not re-verified: $0.015 per GB-month, Class A $4.50 per M, Class B $0.36 per M, a 10 GB free tier and zero egress. Verify at https://developers.cloudflare.com/r2/pricing/.
+- I did not fetch R2 pricing in this session. Read it at https://developers.cloudflare.com/r2/pricing/.
 
 ## Payload 4 integration: hooks and req.context, the Jobs Queue on Workers, getCloudflareContext, and AI plugins
 
