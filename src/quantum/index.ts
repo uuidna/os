@@ -63,6 +63,8 @@ export const ID_TYPE = 'uuid' as const
 export const REGISTER = register
 export const SKU_THEOREM = bytes.theorem
 
+export * from './pqc'
+
 /** Settings no theorem decides yet: each keeps Payload's documented default until a theorem decides it. */
 export const OWED = [
   'auth.tokenExpiration', 'auth.maxLoginAttempts', 'auth.lockTime', 'search.reindex batch size', 'importExport batch size',
