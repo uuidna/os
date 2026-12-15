@@ -1,6 +1,38 @@
-// The configuration values qpu's kernel-accepted theorems decide, read from the receipts qpu's MCP answered (receipts.json), never typed twice.
-// A value no theorem decides is not invented here: it keeps Payload's documented default and is named in OWED.
+// The configuration values qpu's kernel-accepted theorems decide, read from a copy of qpu's metrics answer (receipts.json), never typed twice.
+// That copy carries no UUID or hash to verify it by, so it is not trusted: every value is recomputed from its own formula below, and a
+// copy that disagrees is refused at load. A value no theorem decides is not invented here: it keeps Payload's documented default and is named in OWED.
 import receipts from './receipts.json'
+
+type Receipts = typeof receipts
+type Strength = Receipts['security']['address']
+
+/** The fields of a copied qpu answer that do not recompute: a key's grover preimage is half its bits, it meets the floor
+ *  only if that half reaches the floor, and the register's free bits are its digits times hexbit width less version and gateway. */
+export const mismatchesOf = (r: Receipts): string[] => {
+  const strength = (name: string, s: Strength): [string, boolean][] => [
+    [`security.${name}.preimage.classical`, s.preimage.classical === s.bits],
+    [`security.${name}.preimage.grover`, s.preimage.grover === s.bits / 2],
+    [`security.${name}.collision.classical`, s.collision.classical === s.bits / 2],
+    [`security.${name}.collision.quantum`, s.collision.quantum === `${s.bits}/3`],
+    [`security.${name}.meetsFloor`, s.meetsFloor === s.bits / 2 >= s.floor],
+  ]
+  const g = r.register
+  const free = g.digits * g.hexbit - g.version - g.gateway
+  return [
+    ...strength('address', r.security.address),
+    ...strength('digest', r.security.digest),
+    ['security.floor', r.security.address.floor === r.security.digest.floor],
+    ['security.address.bits', r.security.address.bits === g.free],
+    ['register.bits', g.bits === g.digits * g.hexbit],
+    ['register.free', g.free === free],
+    ['register.formula', g.formula === `${g.digits} * ${g.hexbit} - ${g.version} - ${g.gateway} = ${g.free}` && g.free === free],
+  ]
+    .filter(([, ok]) => !ok)
+    .map(([at]) => at as string)
+}
+
+const refused = mismatchesOf(receipts)
+if (refused.length) throw new Error(`src/quantum/receipts.json does not recompute (${refused.join(', ')}); refresh it from qpu metrics {}`)
 
 const { security, register, shards, bytes } = receipts
 
