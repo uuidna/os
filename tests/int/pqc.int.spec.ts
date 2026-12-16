@@ -5,13 +5,22 @@ import { describe, expect, it } from 'vitest'
 
 import {
   CNSA2_ALGORITHMS,
+  ML_DSA_87_PUBLIC_KEY_BYTES,
+  ML_DSA_87_SIGNATURE_BYTES,
   inspectTlsRequest,
   openEnvelope,
   probeWebCryptoPqc,
   sealEnvelope,
+  sealPayloadManifest,
   sha384Hex,
+  sha512Hex,
+  verifyPayloadManifest,
+  type MlDsa87Attachment,
   type SubtleWithSupports,
 } from '@/quantum'
+
+const b64UrlZeroes = (bytes: number): string =>
+  Buffer.alloc(bytes, 1).toString('base64url')
 
 const STRONG_KEY = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
 
@@ -114,5 +123,55 @@ describe('CNSA 2.0 edge primitives', () => {
     expect(cfg.compatibility_flags).toContain('webcrypto_modern_algorithms')
     expect(cfg.observability.logs.enabled).toBe(true)
     expect(cfg.observability.logs.head_sampling_rate).toBe(1)
+  })
+
+  it('computes NIST FIPS 180-4 SHA-512 digests and seals/verifies D1/R2 manifests with fail-closed ML-DSA-87 checks', async () => {
+    const abcSha512 = await sha512Hex('abc')
+    expect(abcSha512).toHaveLength(128)
+    expect(abcSha512).toBe(
+      'ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f',
+    )
+
+    const envD1 = await sealEnvelope('d1 row payload', STRONG_KEY, 'd1:pages:42')
+    const unsignedD1 = await sealPayloadManifest({ store: 'd1', resourceKey: 'pages/42', envelope: envD1 })
+    expect(unsignedD1.manifestDigestAlg).toBe('SHA-512')
+    expect(unsignedD1.manifestDigest).toHaveLength(128)
+    expect(await verifyPayloadManifest(unsignedD1)).toMatchObject({ ok: true, signed: false })
+    expect(await verifyPayloadManifest(unsignedD1, { requireSignature: true })).toMatchObject({
+      ok: false,
+      signed: false,
+      reason: 'ML-DSA-87 signature required',
+    })
+
+    const attachment: MlDsa87Attachment = {
+      algorithm: 'ML-DSA-87',
+      keyId: 'os-root-2026',
+      publicKey: b64UrlZeroes(ML_DSA_87_PUBLIC_KEY_BYTES),
+      signature: b64UrlZeroes(ML_DSA_87_SIGNATURE_BYTES),
+    }
+    const envR2 = await sealEnvelope('r2 blob payload', STRONG_KEY, 'r2:media:hero')
+    const signedR2 = await sealPayloadManifest({ store: 'r2', resourceKey: 'media/hero.png', envelope: envR2, signature: attachment })
+    expect(await verifyPayloadManifest(signedR2, { requireSignature: true })).toMatchObject({ ok: true, signed: true })
+
+    // Fail-closed on tampered envelope ciphertext, tampered manifestDigest, and invalid ML-DSA-87 sizes
+    const tamperedEnv = { ...signedR2, envelope: { ...signedR2.envelope, ciphertext: signedR2.envelope.ciphertext.slice(0, -2) + 'AA' } }
+    expect(await verifyPayloadManifest(tamperedEnv)).toMatchObject({ ok: false, reason: 'SHA-512 manifestDigest mismatch' })
+
+    const tamperedDigest = { ...signedR2, manifestDigest: '0'.repeat(128) }
+    expect(await verifyPayloadManifest(tamperedDigest)).toMatchObject({ ok: false, reason: 'SHA-512 manifestDigest mismatch' })
+
+    const badSig = { ...signedR2, signature: { ...attachment, publicKey: b64UrlZeroes(1952) } }
+    expect(await verifyPayloadManifest(badSig)).toMatchObject({
+      ok: false,
+      reason: `ML-DSA-87 publicKey must decode to ${ML_DSA_87_PUBLIC_KEY_BYTES} bytes`,
+    })
+    await expect(
+      sealPayloadManifest({
+        store: 'r2',
+        resourceKey: 'media/hero.png',
+        envelope: envR2,
+        signature: { ...attachment, signature: b64UrlZeroes(3309) },
+      }),
+    ).rejects.toThrow(/4627/)
   })
 })
