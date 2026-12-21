@@ -28,7 +28,9 @@ jobs:
         env:
           PAYLOAD_SECRET: ignore
       - name: the package on npm
+        if: ${{ (github.ref == 'refs/heads/main' && !startsWith(github.event_name, 'pull_request')) || startsWith(github.ref, 'refs/tags/') }}
         run: |
+          node .github/main-ci-only.mjs
           if [ "$(node -p "require(\x27./package.json\x27).private === true")" = "true" ]; then echo "::error::package.json is marked private: npm publishes no private package"; exit 1; fi
           npm publish --provenance --access public || { echo "::error::npm refused the publish: the package trusted publisher on npmjs.com must name uuidna/os and publish.yml"; exit 1; }
           npm view "$(node -p "require(\x27./package.json\x27).name")@$(node -p "require(\x27./package.json\x27).version")" version

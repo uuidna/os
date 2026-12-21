@@ -35,8 +35,10 @@ jobs:
         env:
           PAYLOAD_SECRET: ignore
       - name: the frozen migration on the remote D1
+        if: ${{ github.ref == 'refs/heads/main' && !startsWith(github.event_name, 'pull_request') }}
         run: pnpm run deploy:database
       - name: build and deploy the Worker
+        if: ${{ github.ref == 'refs/heads/main' && !startsWith(github.event_name, 'pull_request') }}
         run: pnpm run deploy:app
         env:
           PAYLOAD_SECRET: ${{ secrets.PAYLOAD_SECRET }}
