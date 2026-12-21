@@ -2,12 +2,10 @@
   "branch": "main",
   "scripts": {
     "deploy:app": {
-      "command": "opennextjs-cloudflare build --env=$CLOUDFLARE_ENV && opennextjs-cloudflare deploy --env=$CLOUDFLARE_ENV",
       "workflow": "deploy.yml",
       "onPush": true
     },
     "deploy:database": {
-      "command": "cross-env NODE_ENV=production PAYLOAD_SECRET=ignore payload migrate && wrangler d1 execute D1 --command 'PRAGMA optimize' --env=$CLOUDFLARE_ENV --remote",
       "workflow": "deploy.yml",
       "onPush": true
     }

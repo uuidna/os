@@ -59,4 +59,5 @@ function handToCi() {
 }
 function MAP_PATH() { return '.github/main-ci-only.json' }
 if (!landedHere()) handToCi()
-if (self && entry) { const r = spawnSync(entry.command, { cwd: ROOT, stdio: 'inherit', shell: true }); process.exit(r.status ?? 1) }
+const command = self ? (process.argv[3] ?? entry?.command) : undefined
+if (self && command) { const r = spawnSync(command, { cwd: ROOT, stdio: 'inherit', shell: true }); process.exit(r.status ?? 1) }
