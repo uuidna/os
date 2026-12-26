@@ -1,0 +1,4 @@
+#!/bin/sh
+# pre-commit is the client of qpu-verify: the three perspectives — technical, legal, accounting — are asked of qpu's
+# own doors at once, and this hook obeys the decision. A refusal blocks the commit; never --no-verify.
+exec npx tsx src/plugins/qpu/verify/cli.ts hook pre-commit "$@"

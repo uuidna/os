@@ -15,6 +15,7 @@ import { Banner } from '../../blocks/Banner/config'
 import { Code } from '../../blocks/Code/config'
 import { MediaBlock } from '../../blocks/MediaBlock/config'
 import { generatePreviewPath } from '../../utilities/generatePreviewPath'
+import { qpuVerified } from '@/plugins/qpu/verify/hook'
 import { populateAuthors } from './hooks/populateAuthors'
 import { revalidateDelete, revalidatePost } from './hooks/revalidatePost'
 
@@ -226,6 +227,19 @@ export const Posts: CollectionConfig = {
     afterChange: [revalidatePost],
     afterRead: [populateAuthors],
     afterDelete: [revalidateDelete],
+    // A post that claims a qpu theorem does not save while that claim fails any of the three perspectives — the
+    // kernel's acceptance, the court's rules, the register's balance. The claim is read from the request's context,
+    // not from a column: `gate:schema` freezes the schema, and a title is not a claim (guessing from one would refuse
+    // every ordinary post). A writer that can supply context sets `qpuTheorem`; any other leaves it unset and is
+    // passed through untouched. The catalogue sync is NOT such a writer: it reaches os over the SDK, and Payload's
+    // REST API accepts no client-supplied context — no route under @payloadcms/next sets `req.context` from the
+    // request — so it verifies at its own source instead (catalogue/sync.ts). This hook covers the Local API and job
+    // writers, and is a second line rather than the only one.
+    beforeChange: [
+      qpuVerified({
+        theorem: ({ context, data }) => (context.qpuTheorem === true && typeof data.title === 'string' ? data.title : undefined),
+      }),
+    ],
   },
   versions: {
     drafts: {
