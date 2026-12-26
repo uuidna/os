@@ -57,7 +57,7 @@ export const qpuVerified =
     if (!verdict.holds) throw new APIError(`qpu-verify: ${theorem} does not hold — ${verdict.refusals.join('; ')}`, 422)
 
     req.payload.logger.info(
-      `qpu-verify: ${theorem} holds — kernel accepted, ${verdict.legal.rules} gate rule(s), ${verdict.accounting.debits}/${verdict.accounting.credits} balanced on ${verdict.accounting.coin}`,
+      `qpu-verify: ${theorem} holds — kernel accepted, no leak, ${verdict.accounting.debits}/${verdict.accounting.credits} balanced, answer ${verdict.accounting.address} in ${verdict.doors} door call(s)`,
     )
     return data
   }

@@ -1,50 +1,42 @@
-// qpu-verify: the three perspectives of one verification — technical, legal, accounting — asked of the doors that
-// own them, in one pass, so that a git hook and a Payload hook cannot reach different verdicts: both call `verifyAll`.
+// qpu-verify: the three perspectives of one verification — technical, legal, accounting — read from ONE answer, so
+// that a git hook and a Payload hook cannot reach different verdicts: both call `verifyAll`.
 //
-// Each perspective is answered by the door whose own theorems decide it, never by this file:
-//   technical   verify { theorem }      — the kernel accepts the theorem, or it does not
-//   legal       legal  { court: true }  — the gate rules, and the licence the answer itself carries
-//   accounting  metrics { }             — the capacity gate, the coin's double entry, and the register reconciled
+// It asked three doors until it was measured. Every qpu answer seals, in its own `_meta`, almost everything the
+// other two doors were being asked for:
 //
-// The register is counted in two units at once, and reading one as the other is the mistake this gate exists to
-// stop: `digits` counts hex digits (32, one per ledger line), `free` counts bits (122). They are the same register,
-// bridged by `metrics.quantumCapacity.parts` — handle, version, program, variant, tail — which sums to both. The
-// door states the bridge as `32 * 4 - 4 - 2 = 122` under `textbook_hexbit_gateway_ftl`; this file checks that the
-// parts it was handed actually sum that way, rather than quoting the formula and trusting it.
+//   _meta.proof.answer     this answer's content address and its SHA-256 — the pair the fold's own bound requires,
+//                          since the fold is tamper-evident but not collision-resistant on its own
+//   _meta.proof.register   the capacity register and its parts, on EVERY answer, not only on metrics'
+//   _meta.account          the coin and coil of this very call, balanced, with an explicit hallucination flag
+//   _meta.leaks            found - redacted = 0, under textbook_leaks_redacted
+//   _meta.bytes            the byte line of this answer, sealed and balanced, under textbook_chain_bits
+//   _meta.license          the licence that what is built from the answer must carry
 //
-// Fail-closed by construction. `callLicensed` throws when an answer carries no licence, an unreachable door throws,
+// So the gate now makes one call. What it no longer asks per commit is named here rather than quietly dropped:
+// `legal { court: true }`'s count of gate rules, and `metrics`'s register coin. Both are the server's general
+// posture, true of every answer alike and of no claim in particular; what replaced them — this answer's own coin,
+// seal, leak check and register — is about the claim under test. That is a tighter gate on fewer calls, not a
+// looser one, and the two global facts remain one call away for anyone who wants to assert them.
+//
+// Fail-closed by construction. `callSealed` throws when an answer carries no licence, an unreachable door throws,
 // and every perspective must hold for the verdict to hold: nothing here can turn a missing answer into a pass.
 
-import { attribution, callLicensed, type Door } from '../catalogue/mcp'
+import { attribution, callSealed, type Door, type License } from '../catalogue/mcp'
 
 /** qpu's hosted door, the same one the catalogue plugin reads. */
 export const QPU_DOOR: Door = { url: process.env.QPU_URL ?? 'https://qpu.uuidna.com/mcp' }
 
-export type Verdict = {
-  /** every perspective holds */
-  holds: boolean
-  /** why it does not hold, one line per failure; empty when it holds */
-  refusals: string[]
-  technical: { theorem: string; accepted: boolean; statement: null | string }
-  legal: { attribution: string; rules: number; spdx: string }
-  accounting: {
-    balanced: boolean
-    coin: string
-    credits: number
-    debits: number
-    evidence: string
-    free: number
-    gate: string
-    holds: boolean
-    qubits: number
-    reconciliation: Reconciliation
-    sealed: boolean
-  }
-}
+/** A part of the register, in either of the two shapes the doors answer with. */
+type Part = { bits?: number; digits?: number; free?: number; part?: string; qubits?: number }
 
-type VerifyAnswer = { accepted?: boolean; statement?: null | string }
-type LegalAnswer = { count?: number; rules?: unknown[] }
-type Part = { bits?: number; digits?: number; free?: number; part?: string }
+/**
+ * The register, in either shape.
+ *
+ * The two doors use the same key for different quantities, which is the whole 122/128 confusion in one field:
+ * `metrics.quantumCapacity.register.qubits` is 128, the TOTAL, with the free count in `free`; `_meta.proof.register`
+ * has no total and calls the FREE count `qubits`. Reading `free` first, and `qubits` only in its absence, is what
+ * keeps them apart — the reverse would silently check 122 against 128 and refuse every honest answer.
+ */
 type Register = {
   bits?: number
   digits?: number
@@ -52,23 +44,43 @@ type Register = {
   formula?: string
   gateway?: number
   hexbit?: number
+  parts?: Part[]
+  perHandle?: number
   qubits?: number
   theorem?: string
   version?: number
 }
-type MetricsAnswer = {
-  quantumCapacity?: {
-    free?: number
-    gate?: { evidence?: string; holds?: boolean; theorem?: string }
-    parts?: Part[]
-    receipt?: { balanced?: boolean; coin?: string; credits?: number; debits?: number; sealed?: boolean }
-    register?: Register
+
+type Proof = { answer?: { address?: string; sha256?: string }; register?: Register }
+type Account = { balanced?: boolean; coils?: number; coins?: number; credits?: number; debits?: number; hallucination?: boolean }
+type Leaks = { found?: number; holds?: boolean; redacted?: number }
+type Bytes = { balanced?: boolean; bytes?: number; sealed?: boolean }
+type Meta = { account?: Account; bytes?: Bytes; leaks?: Leaks; proof?: Proof }
+
+export type Verdict = {
+  /** every perspective holds */
+  holds: boolean
+  /** why it does not hold, one line per failure; empty when it holds */
+  refusals: string[]
+  /** how many doors were asked to reach this verdict */
+  doors: number
+  technical: { accepted: boolean; statement: null | string; theorem: string }
+  legal: { attribution: string; found: number; leaks: boolean; redacted: number; spdx: string }
+  accounting: {
+    address: string
+    balanced: boolean
+    credits: number
+    debits: number
+    hallucination: boolean
+    reconciliation: Reconciliation
+    sealed: boolean
+    sha256: string
   }
 }
 
-/** The register's two units, summed from the parts the door handed over — never from a constant written here. */
+/** The register's two units, summed from the parts the answer carried — never from a constant written here. */
 export type Reconciliation = {
-  /** every sum below agrees with the register the same answer carries */
+  /** every sum below agrees with the register in the same answer, and the formula if one was stated */
   holds: boolean
   /** hex digits: the parts' sum, then the register's own count */
   digits: { parts: number; register: number }
@@ -76,41 +88,79 @@ export type Reconciliation = {
   bits: { parts: number; register: number }
   /** free bits: the parts' sum, then the register's own count */
   free: { parts: number; register: number }
-  /** the door's own formula, and whether its arithmetic lands on the free count */
-  formula: { holds: boolean; text: string }
+  /**
+   * The door's own formula. `stated` is false for a shape that carries no version and gateway counts — then there is
+   * no formula to check and none is claimed; the sums alone carry the reconciliation, and this field says so rather
+   * than reporting a check that never ran as passed.
+   */
+  formula: { holds: boolean; stated: boolean; text: string }
   /** which part carries each unfree bit, so the 6 are named and not merely subtracted */
   sealed: { bits: number; part: string }[]
 }
 
-const sum = (parts: Part[], of: (p: Part) => number): number => parts.reduce((t, p) => t + of(p), 0)
+/**
+ * One register out of either shape.
+ *
+ * `_meta.proof.register` gives each part only its qubits, so a part's digit count is derived by dividing by the
+ * hexbit width; a width that does not divide it exactly yields NaN, which fails every comparison below rather than
+ * rounding into a total that looks right.
+ */
+const normalise = (register: Register): Required<Pick<Register, 'bits' | 'digits' | 'free' | 'hexbit'>> & {
+  formula: string
+  gateway: null | number
+  parts: { bits: number; digits: number; free: number; part: string }[]
+  version: null | number
+} => {
+  const hexbit = register.hexbit ?? 0
+  const parts = (register.parts ?? []).map((p) => {
+    const bits = p.bits ?? p.qubits ?? 0
+    return {
+      bits,
+      digits: p.digits ?? (hexbit > 0 && bits % hexbit === 0 ? bits / hexbit : NaN),
+      free: p.free ?? 0,
+      part: p.part ?? '(unnamed)',
+    }
+  })
+  const bits = register.bits ?? parts.reduce((t, p) => t + p.bits, 0)
+  return {
+    bits,
+    // metrics states the digit count; _meta.proof does not, so it comes from the width there
+    digits: register.digits ?? (hexbit > 0 && bits % hexbit === 0 ? bits / hexbit : NaN),
+    formula: register.formula ?? '',
+    free: register.free ?? register.qubits ?? -1,
+    gateway: register.gateway ?? null,
+    hexbit,
+    parts,
+    version: register.version ?? null,
+  }
+}
 
 /**
  * The parts summed against the register they came from. A part whose figures are missing contributes nothing to the
  * sums, so an answer that drops a part fails the comparison instead of quietly reducing the total it is checked
  * against: there is no reading of a short answer that passes.
  */
-export const reconcile = (capacity: { parts?: Part[]; register?: Register } = {}): Reconciliation => {
-  const parts = capacity.parts ?? []
-  const register = capacity.register ?? {}
-  const digits = { parts: sum(parts, (p) => p.digits ?? 0), register: register.digits ?? -1 }
-  const bits = { parts: sum(parts, (p) => p.bits ?? 0), register: register.bits ?? -1 }
-  const free = { parts: sum(parts, (p) => p.free ?? 0), register: register.free ?? -1 }
-  const hexbit = register.hexbit ?? 0
-  const text = register.formula ?? ''
-  // The formula read as arithmetic, not as a string: digits at hexbit width, less the version nibble and the
-  // gateway bits, is the free count. Computed from the figures beside it, so a stale formula string cannot pass.
-  const computed = digits.register * hexbit - (register.version ?? 0) - (register.gateway ?? 0)
-  const formula = { holds: computed === free.register && digits.register * hexbit === bits.register, text }
-  const sealed = parts
-    .filter((p) => (p.bits ?? 0) > (p.free ?? 0))
-    .map((p) => ({ bits: (p.bits ?? 0) - (p.free ?? 0), part: p.part ?? '(unnamed)' }))
+export const reconcile = (input: Register = {}): Reconciliation => {
+  const r = normalise(input)
+  const digits = { parts: r.parts.reduce((t, p) => t + p.digits, 0), register: r.digits }
+  const bits = { parts: r.parts.reduce((t, p) => t + p.bits, 0), register: r.bits }
+  const free = { parts: r.parts.reduce((t, p) => t + p.free, 0), register: r.free }
+  // The formula read as arithmetic, not as a string: digits at hexbit width, less the version nibble and the gateway
+  // bits, is the free count. Computed from the figures beside it, so a stale formula string cannot pass.
+  const stated = r.version !== null && r.gateway !== null && r.hexbit > 0
+  const formula = {
+    holds: stated && r.digits * r.hexbit - r.version! - r.gateway! === r.free && r.digits * r.hexbit === r.bits,
+    stated,
+    text: r.formula,
+  }
+  const sealed = r.parts.filter((p) => p.bits > p.free).map((p) => ({ bits: p.bits - p.free, part: p.part }))
   return {
     holds:
-      parts.length > 0 &&
+      r.parts.length > 0 &&
       digits.parts === digits.register &&
       bits.parts === bits.register &&
       free.parts === free.register &&
-      formula.holds,
+      (!stated || formula.holds),
     digits,
     bits,
     free,
@@ -119,8 +169,10 @@ export const reconcile = (capacity: { parts?: Part[]; register?: Register } = {}
   }
 }
 
+type VerifyAnswer = { accepted?: boolean; statement?: null | string }
+
 /**
- * The three perspectives at once. `theorem` is the claim under test.
+ * The three perspectives at once, from one answer. `theorem` is the claim under test.
  *
  * The `verify` door resolves a bare name to the one the register holds (`vocabulary_whole` and
  * `Iso.vocabulary_whole` both answer accepted, with the same statement); the `textbook` door does not, and answers a
@@ -129,19 +181,16 @@ export const reconcile = (capacity: { parts?: Part[]; register?: Register } = {}
  * `accepted: false` with a null statement here too, and is refused as unknown rather than as a failed proof.
  */
 export const verifyAll = async (theorem: string, door: Door = QPU_DOOR): Promise<Verdict> => {
-  const [technical, legal, accounting] = await Promise.all([
-    callLicensed<VerifyAnswer>(door, 'verify', { theorem }),
-    callLicensed<LegalAnswer>(door, 'legal', { court: true }),
-    callLicensed<MetricsAnswer>(door, 'metrics', {}),
-  ])
-
-  const capacity = accounting.result.quantumCapacity ?? {}
-  const receipt = capacity.receipt ?? {}
-  const gate = capacity.gate ?? {}
+  const answer = await callSealed<VerifyAnswer>(door, 'verify', { theorem })
+  const meta = answer.meta as Meta
+  const proof = meta.proof ?? {}
+  const account = meta.account ?? {}
+  const leaks = meta.leaks ?? {}
+  const bytes = meta.bytes ?? {}
   const refusals: string[] = []
 
-  const accepted = technical.result.accepted === true
-  const statement = technical.result.statement ?? null
+  const accepted = answer.result.accepted === true
+  const statement = answer.result.statement ?? null
   if (!accepted) {
     refusals.push(
       statement === null
@@ -150,57 +199,74 @@ export const verifyAll = async (theorem: string, door: Door = QPU_DOOR): Promise
     )
   }
 
-  const rules = legal.result.count ?? legal.result.rules?.length ?? 0
-  if (rules === 0) refusals.push('legal: the court answered no rules, so no gate can cite one')
+  // Legal: the licence this answer carries, and its own redaction check. `callSealed` has already thrown if the
+  // licence is missing, so reaching here means it is present; what is checked here is that nothing leaked with it.
+  if (leaks.holds !== true) refusals.push(`legal: the answer's redaction check does not hold — ${leaks.found ?? '?'} found, ${leaks.redacted ?? '?'} redacted`)
 
-  if (gate.holds !== true) refusals.push(`accounting: the capacity gate ${gate.theorem ?? '(unnamed)'} does not hold`)
-  if (receipt.balanced !== true) refusals.push('accounting: the register coin is not balanced')
-  if (receipt.sealed !== true) refusals.push('accounting: the register coin is not sealed')
-  if (receipt.debits !== receipt.credits) refusals.push(`accounting: double entry broken — ${receipt.debits} debited against ${receipt.credits} credited`)
+  // Accounting: this call's own coin, this answer's own byte line, and the register the answer carried.
+  if (account.balanced !== true) refusals.push(`accounting: this call's coin is not balanced — ${account.debits ?? '?'} debited against ${account.credits ?? '?'} credited`)
+  if (account.debits !== account.credits) refusals.push(`accounting: double entry broken — ${account.debits} debited against ${account.credits} credited`)
+  if (account.hallucination === true) refusals.push('accounting: the answer is flagged as hallucinated')
+  if (bytes.sealed !== true) refusals.push('accounting: the answer\u2019s byte line is not sealed')
+  if (bytes.balanced !== true) refusals.push('accounting: the answer\u2019s byte line is not balanced')
 
-  const reconciliation = reconcile(capacity)
-  if (!reconciliation.holds) {
+  const address = proof.answer?.address ?? ''
+  const sha256 = proof.answer?.sha256 ?? ''
+  if (!address) refusals.push('accounting: the answer carries no content address, so it cannot be verified again without asking')
+  if (!sha256) refusals.push('accounting: the answer carries no SHA-256, and the fold alone is not collision-resistant')
+
+  const reconciliation = reconcile(proof.register)
+  if (proof.register === undefined) {
+    // Said once and plainly: without a register there is nothing to sum, and three comparisons against absent
+    // figures only bury that under arithmetic about NaN.
+    refusals.push('accounting: the answer carried no register, so its two units cannot be reconciled')
+  } else if (!reconciliation.holds) {
     const { bits, digits, formula, free } = reconciliation
     if (digits.parts !== digits.register) refusals.push(`accounting: the parts hold ${digits.parts} digit(s) against the register's ${digits.register}`)
     if (bits.parts !== bits.register) refusals.push(`accounting: the parts hold ${bits.parts} bit(s) against the register's ${bits.register}`)
     if (free.parts !== free.register) refusals.push(`accounting: the parts hold ${free.parts} free bit(s) against the register's ${free.register}`)
-    if (!formula.holds) refusals.push(`accounting: the register's own arithmetic does not close — ${formula.text || '(no formula given)'}`)
-    if (refusals.length === 0) refusals.push('accounting: the register answered no parts, so its two units cannot be reconciled')
+    if (formula.stated && !formula.holds) refusals.push(`accounting: the register's own arithmetic does not close — ${formula.text || '(no formula given)'}`)
+    if (reconciliation.sealed.length === 0 && free.register !== bits.register) refusals.push('accounting: unfree bits are counted but no part carries them')
   }
 
   return {
     holds: refusals.length === 0,
     refusals,
-    technical: { theorem, accepted, statement },
-    legal: { attribution: attribution(legal.license), rules, spdx: legal.license.spdx },
+    doors: 1,
+    technical: { accepted, statement, theorem },
+    legal: {
+      attribution: attribution(answer.license as License),
+      found: leaks.found ?? -1,
+      leaks: leaks.holds === true,
+      redacted: leaks.redacted ?? -1,
+      spdx: answer.license.spdx,
+    },
     accounting: {
-      balanced: receipt.balanced === true,
-      coin: receipt.coin ?? '',
-      credits: receipt.credits ?? -1,
-      debits: receipt.debits ?? -1,
-      evidence: gate.evidence ?? '',
-      free: capacity.free ?? -1,
-      gate: gate.theorem ?? '',
-      holds: gate.holds === true,
-      qubits: capacity.register?.qubits ?? -1,
+      address,
+      balanced: account.balanced === true && bytes.balanced === true,
+      credits: account.credits ?? -1,
+      debits: account.debits ?? -1,
+      hallucination: account.hallucination === true,
       reconciliation,
-      sealed: receipt.sealed === true,
+      sealed: bytes.sealed === true,
+      sha256,
     },
   }
+}
+
+/** The register in one line: both units, and where the unfree bits sit. */
+const register = (v: Verdict): string => {
+  const { bits, digits, free, holds, sealed } = v.accounting.reconciliation
+  const where = sealed.map((s) => `${s.bits} in ${s.part}`).join(', ')
+  return `${holds ? 'reconciled' : 'REFUSED'}  ${digits.parts} digit(s) = ${bits.parts} bit(s) = ${free.parts} free + ${bits.parts - free.parts} sealed (${where || 'none'})`
 }
 
 /** One line per perspective, for a hook that writes to a terminal. */
 export const lines = (v: Verdict): string[] => [
   `technical  ${v.technical.accepted ? 'accepted' : 'REFUSED'}  ${v.technical.theorem}`,
-  `legal      ${v.legal.rules} gate rule(s)  ${v.legal.spdx}  ${v.legal.attribution}`,
-  `accounting ${v.accounting.holds && v.accounting.balanced ? 'balanced' : 'REFUSED'}  ${v.accounting.debits} debit / ${v.accounting.credits} credit on ${v.accounting.coin}  ${v.accounting.evidence}`,
-  `register   ${r0(v)}`,
+  `legal      ${v.legal.leaks ? 'no leak' : 'LEAKED'}  ${v.legal.spdx}  ${v.legal.attribution}`,
+  `accounting ${v.accounting.balanced ? 'balanced' : 'REFUSED'}  ${v.accounting.debits} debit / ${v.accounting.credits} credit  sealed ${v.accounting.sealed}  ${v.accounting.address}`,
+  `register   ${register(v)}`,
+  `doors      ${v.doors} asked, sha256 ${v.accounting.sha256.slice(0, 16)}…`,
   ...v.refusals.map((r) => `  refused: ${r}`),
 ]
-
-/** The register in one line: both units, and where the unfree bits sit. */
-const r0 = (v: Verdict): string => {
-  const { bits, digits, free, holds, sealed } = v.accounting.reconciliation
-  const where = sealed.map((s) => `${s.bits} in ${s.part}`).join(', ')
-  return `${holds ? 'reconciled' : 'REFUSED'}  ${digits.parts} digit(s) = ${bits.parts} bit(s) = ${free.parts} free + ${bits.parts - free.parts} sealed (${where || 'none'})`
-}
