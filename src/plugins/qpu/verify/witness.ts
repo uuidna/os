@@ -45,11 +45,29 @@ const sortDeep = (v: unknown): unknown =>
 /** The SHA-256 of a text, hex. */
 export const digest = (text: string): string => createHash('sha256').update(text, 'utf8').digest('hex')
 
+/**
+ * The width a register works at, read from the register and never typed here.
+ *
+ * `hexbit` is how many bits a hexbit holds and `bits` how many the whole address does, so the number of hexbits is
+ * their quotient and σ's bound is `2^hexbit - 1`. At the register's present width those are 32 and 15, which is
+ * exactly why writing them down looked harmless: they are correct today and would be wrong the moment the register
+ * answered a different width, and a check that cannot follow its own register is not a check.
+ */
+export type Width = { bits: number; hexbit: number }
+
+/** The width a register answer states. Returns null when it states none, so nothing is assumed in its place. */
+export const widthOf = (register: { bits?: number; hexbit?: number; parts?: { bits?: number; qubits?: number }[] } | undefined): Width | null => {
+  if (!register) return null
+  const hexbit = register.hexbit ?? 0
+  const bits = register.bits ?? (register.parts ?? []).reduce((t, p) => t + (p.bits ?? p.qubits ?? 0), 0)
+  return hexbit > 0 && bits > 0 && bits % hexbit === 0 ? { bits, hexbit } : null
+}
+
 /** One hexbit of an address and the partner that witnesses it. */
 export type Hexbit = {
   /** position in the address, 0..31 */
   at: number
-  /** this hexbit's value, 0..15 */
+  /** this hexbit's value, 0 to the width's bound */
   digit: number
   /** the involution returns the digit: σ15(σ15(d)) = d */
   holds: boolean
@@ -57,7 +75,7 @@ export type Hexbit = {
   seed: number
   /** the trinity this hexbit sits in */
   trinity: number[]
-  /** σ15's partner: 15 - digit */
+  /** σ's partner: the width's bound less the digit */
   to: number
 }
 
@@ -67,28 +85,38 @@ const TRINITIES = [
   [2, 5, 8],
 ]
 
-/** The digital root of a value 0..15: 0 stays 0, 10..15 fold to 1..6. */
+/** The digital root of a value: 0 stays 0, and anything of two decimal digits folds to their sum. */
 const root = (d: number): number => (d < 10 ? d : Math.floor(d / 10) + (d % 10))
 
 /**
- * The hexbit witnessing cluster of an address: its 32 hexbits, each with its σ15 witness, grouped by trinity.
+ * The hexbit witnessing cluster of an address: one hexbit per place, each with its σ witness, grouped by trinity.
  *
- * Every hexbit is independent of every other, so the whole cluster decides in one pass over 32 values and nothing
- * here needs the door. A hyphen is not a hexbit; an address that does not hold exactly 32 hex digits yields an
- * empty cluster, which fails `clusterHolds` rather than being padded into a shape that looks right.
+ * The width comes from the register, never from here: how many hexbits to expect is `bits / hexbit` and σ's bound is
+ * `2^hexbit - 1`. Given no width the cluster is empty, which fails `clusterHolds` — undecided, not assumed.
+ *
+ * Every hexbit is independent of every other, so the whole cluster decides in one pass and nothing here needs the
+ * door. A hyphen is not a hexbit; an address that does not hold exactly the register's number of them yields an
+ * empty cluster rather than being padded into a shape that looks right.
  */
-export const cluster = (address: string): Hexbit[] => {
+export const cluster = (address: string, width: Width | null): Hexbit[] => {
+  if (!width) return []
+  const places = width.bits / width.hexbit
+  const bound = 2 ** width.hexbit - 1
   const hex = address.replace(/-/g, '').toLowerCase()
-  if (!/^[0-9a-f]{32}$/.test(hex)) return []
+  if (hex.length !== places || !/^[0-9a-f]*$/.test(hex)) return []
   return [...hex].map((c, at) => {
     const d = parseInt(c, 16)
     const seed = root(d)
-    return { at, digit: d, holds: 15 - (15 - d) === d, seed, trinity: TRINITIES[seed % 3]!, to: 15 - d }
+    return { at, digit: d, holds: bound - (bound - d) === d, seed, trinity: TRINITIES[seed % 3]!, to: bound - d }
   })
 }
 
-/** The cluster decides: 32 hexbits, every involution returning, and no fixed point (15 - d = d has no solution). */
-export const clusterHolds = (c: Hexbit[]): boolean => c.length === 32 && c.every((h) => h.holds && h.to !== h.digit)
+/**
+ * The cluster decides: as many hexbits as the register's width states, every involution returning, and no fixed
+ * point — σ has one only where the bound is even, which an odd `2^hexbit - 1` never is.
+ */
+export const clusterHolds = (c: Hexbit[], width: Width | null): boolean =>
+  width !== null && c.length === width.bits / width.hexbit && c.every((h) => h.holds && h.to !== h.digit)
 
 /** A qpu answer kept for later, with the hour it was taken. */
 export type Held = {
@@ -114,8 +142,8 @@ export type Witness = {
   refusals: string[]
   /** the SHA-256 recomputed here, and the one the answer carried */
   digest: { carried: string; recomputed: string }
-  /** the hexbit witnessing cluster of the address */
-  cluster: { byTrinity: Record<string, number>; holds: boolean; hexbits: number }
+  /** the hexbit witnessing cluster of the address, at the width the register stated */
+  cluster: { byTrinity: Record<string, number>; holds: boolean; hexbits: number; width: Width | null }
 }
 
 /**
@@ -131,9 +159,11 @@ export const witness = (held: Held): Witness => {
   if (!carried) refusals.push('witness: the held answer carries no SHA-256, so there is nothing to rehash it against')
   else if (carried !== recomputed) refusals.push(`witness: the held answer does not rehash to its own SHA-256 — carried ${carried.slice(0, 16)}…, recomputed ${recomputed.slice(0, 16)}…`)
 
-  const c = cluster(held.address)
-  const holds = clusterHolds(c)
-  if (!holds) refusals.push(`witness: the address's hexbit cluster does not decide — ${c.length} hexbit(s) of 32`)
+  const width = widthOf((held.meta.proof as { register?: Parameters<typeof widthOf>[0] } | undefined)?.register)
+  const c = cluster(held.address, width)
+  const holds = clusterHolds(c, width)
+  if (!width) refusals.push('witness: the held answer states no register width, so its hexbits cannot be counted')
+  else if (!holds) refusals.push(`witness: the address's hexbit cluster does not decide — ${c.length} hexbit(s) of ${width.bits / width.hexbit}`)
 
   const byTrinity: Record<string, number> = {}
   for (const h of c) byTrinity[h.trinity.join('')] = (byTrinity[h.trinity.join('')] ?? 0) + 1
@@ -142,7 +172,7 @@ export const witness = (held: Held): Witness => {
     holds: refusals.length === 0,
     refusals,
     digest: { carried, recomputed },
-    cluster: { byTrinity, holds, hexbits: c.length },
+    cluster: { byTrinity, holds, hexbits: c.length, width },
   }
 }
 

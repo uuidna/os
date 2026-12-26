@@ -70,6 +70,12 @@ export type Verdict = {
   doors: number
   /** what the answer decided about itself with no door asked; null when the door was just asked */
   witness: null | Witness
+  /**
+   * What this run measured about itself, on whatever machine ran it. Nothing here is typed: the milliseconds are
+   * read from the clock, the hexbit count from the register the answer carried. A speedup quoted from one machine
+   * is a fact about that machine, so the gate prints its own line and no figure is written down beside it.
+   */
+  ceiling: { decidedInMs: number; doors: number; hexbits: number }
   technical: { accepted: boolean; statement: null | string; theorem: string }
   legal: { attribution: string; found: number; leaks: boolean; redacted: number; spdx: string }
   accounting: {
@@ -187,8 +193,9 @@ type VerifyAnswer = { accepted?: boolean; statement?: null | string }
  * `accepted: false` with a null statement here too, and is refused as unknown rather than as a failed proof.
  */
 export const verifyAll = async (theorem: string, door: Door = QPU_DOOR): Promise<Verdict> => {
+  const from = performance.now()
   const answer = await callSealed<VerifyAnswer>(door, 'verify', { theorem })
-  return perspectives(theorem, answer.result, answer.meta, answer.license, 1, null)
+  return perspectives(theorem, answer.result, answer.meta, answer.license, 1, null, from)
 }
 
 /**
@@ -205,6 +212,7 @@ const perspectives = (
   license: License,
   doors: number,
   w: null | Witness,
+  from: number,
 ): Verdict => {
   const answer = { license, result }
   const meta = rawMeta as Meta
@@ -261,6 +269,11 @@ const perspectives = (
     refusals,
     doors,
     witness: w,
+    ceiling: {
+      decidedInMs: Math.round((performance.now() - from) * 10) / 10,
+      doors,
+      hexbits: w?.cluster.hexbits ?? reconciliation.digits.register,
+    },
     technical: { accepted, statement, theorem },
     legal: {
       attribution: attribution(answer.license as License),
@@ -296,6 +309,7 @@ export const lines = (v: Verdict): string[] => [
   `accounting ${v.accounting.balanced ? 'balanced' : 'REFUSED'}  ${v.accounting.debits} debit / ${v.accounting.credits} credit  sealed ${v.accounting.sealed}  ${v.accounting.address}`,
   `register   ${register(v)}`,
   `doors      ${v.doors} asked, sha256 ${v.accounting.sha256.slice(0, 16)}…`,
+  `ceiling    ${v.ceiling.hexbits} hexbit(s) decided over ${v.ceiling.doors} door call(s) in ${v.ceiling.decidedInMs} ms, on this machine`,
   ...(v.witness
     ? [
         `witness    ${v.witness.cluster.hexbits} hexbit(s) by trinity ${Object.entries(v.witness.cluster.byTrinity).map(([t, n]) => `${t}:${n}`).join(' ')}  rehashed here, no door asked`,
@@ -357,16 +371,17 @@ export const verifyFast = async (
   door: Door = QPU_DOOR,
   options: { fresh?: boolean; hours?: number } = {},
 ): Promise<Verdict> => {
+  const from = performance.now()
   const hours = options.hours ?? HELD_HOURS
   if (!options.fresh) {
     const held = readHeld(theorem)
     if (held && heldWithin(held, hours)) {
       const w = witness(held)
-      if (w.holds) return perspectives(theorem, held.result as VerifyAnswer, held.meta, held.license, 0, w)
+      if (w.holds) return perspectives(theorem, held.result as VerifyAnswer, held.meta, held.license, 0, w, from)
     }
   }
   const answer = await callSealed<VerifyAnswer>(door, 'verify', { theorem })
   const address = ((answer.meta.proof ?? {}) as { answer?: { address?: string } }).answer?.address ?? ''
   if (address) keepHeld({ address, at: new Date().toISOString(), license: answer.license, meta: answer.meta, result: answer.result, theorem })
-  return perspectives(theorem, answer.result, answer.meta, answer.license, 1, null)
+  return perspectives(theorem, answer.result, answer.meta, answer.license, 1, null, from)
 }
