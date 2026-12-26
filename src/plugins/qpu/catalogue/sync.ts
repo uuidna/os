@@ -5,6 +5,7 @@ import type { PayloadSDK } from '@payloadcms/sdk'
 
 import { richText } from './lexical'
 import { attribution, callLicensed, callTool, type Door, listTools } from './mcp'
+import { verifyAll } from '../verify/index'
 
 /** What the sync needs of os: find one id, create, update. */
 export type Client = {
@@ -72,7 +73,15 @@ export const syncCatalogue = async (o: SyncOptions) => {
   }
 
   // the blog: each novelty a post
+  //
+  // The gate sits here, at the one place that knows a post is a theorem: the key was asked of qpu by name. It cannot
+  // sit in the collection hook for this path — Payload's REST API accepts no client-supplied context (no route under
+  // @payloadcms/next sets req.context from the request), so a write arriving over the SDK can carry no claim for a
+  // hook to read. The hook still guards every writer that can supply one. Fail-closed: verifyAll throws on an
+  // unreachable door or an answer without a licence, and that stops the run rather than publishing an unproved claim.
   for (const key of o.novelties) {
+    const verdict = await verifyAll(key, o.qpu)
+    if (!verdict.holds) throw new Error(`qpu-verify: ${key} is not published — ${verdict.refusals.join('; ')}`)
     const { result: t, license } = await callLicensed<Theorem>(o.qpu, 'textbook', { theorem: key })
     const description = (t.doc ?? t.statement ?? key).split('\n')[0]!.slice(0, 300)
     await upsert('posts', { and: [{ slug: { equals: slugOf(key) } }, scoped] }, {

@@ -1,0 +1,7 @@
+#!/bin/sh
+# pre-commit is the client of qpu-verify: the three perspectives — technical, legal, accounting — are read off one
+# qpu answer, and this hook obeys the decision. A refusal blocks the commit; never --no-verify.
+#
+# It runs node directly, not npx: measured, npx costs ~1.1 s of nothing. Where an answer is already held and still
+# rehashes to its own SHA-256, no door is called at all.
+exec node --import tsx src/plugins/qpu/verify/cli.ts hook pre-commit

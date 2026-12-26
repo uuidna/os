@@ -59,7 +59,9 @@
     "test:int": "cross-env NODE_OPTIONS=--no-deprecation vitest run --config ./vitest.config.mts",
     "gate:schema": "node scripts/schema-gate.mjs",
     "catalogue": "cross-env NODE_OPTIONS=--no-deprecation tsx src/plugins/qpu/catalogue/cli.ts",
-    "prepare": "skills sync -a claude-code -y"
+    "prepare": "skills sync -a claude-code -y",
+    "verify": "tsx src/plugins/qpu/verify/cli.ts",
+    "hooks:install": "node hooks/install.mjs"
   },
   "dependencies": {
     "@cloudflare/codemode": "0.5.7",

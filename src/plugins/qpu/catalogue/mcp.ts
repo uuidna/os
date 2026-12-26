@@ -6,8 +6,18 @@ export type Door = { url: string; headers?: Record<string, string> }
 /** The licence every qpu answer carries in _meta.license: what is built from the answer carries it too. */
 export type License = { spdx: string; url: string; copyright: string; address?: string }
 
-/** A qpu answer with the licence it carries. */
-export const callLicensed = async <T>(door: Door, name: string, args: Record<string, unknown>): Promise<{ result: T; license: License }> => {
+/**
+ * A qpu answer with the whole `_meta` it carries, not only its licence.
+ *
+ * Every answer seals far more than the tool's own result: `proof` (its content address, its SHA-256 and the register),
+ * `account` (the coin and coil of that very call), `integrity`, `leaks` and `bytes`. A caller that reads only
+ * `structuredContent` throws those away and has to ask another door for what it was already handed.
+ */
+export const callSealed = async <T>(
+  door: Door,
+  name: string,
+  args: Record<string, unknown>,
+): Promise<{ license: License; meta: Record<string, unknown>; result: T }> => {
   const response = await fetch(door.url, {
     method: 'POST',
     headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', ...door.headers },
@@ -15,11 +25,19 @@ export const callLicensed = async <T>(door: Door, name: string, args: Record<str
   })
   const text = await response.text()
   const json = text.startsWith('event:') || text.startsWith('data:') ? text.split('\n').filter((l) => l.startsWith('data:')).at(-1)!.slice(5) : text
-  const envelope = JSON.parse(json) as { result?: { isError?: boolean; structuredContent?: T; _meta?: { license?: License } } }
+  const envelope = JSON.parse(json) as {
+    result?: { isError?: boolean; structuredContent?: T; _meta?: Record<string, unknown> & { license?: License } }
+  }
   const result = envelope.result
   if (!result || result.isError || result.structuredContent === undefined) throw new Error(`${name}: no structured answer`)
   if (!result._meta?.license?.spdx) throw new Error(`${name}: the answer carries no licence, so nothing is built from it`)
-  return { result: result.structuredContent, license: result._meta.license }
+  return { license: result._meta.license, meta: result._meta, result: result.structuredContent }
+}
+
+/** A qpu answer with the licence it carries. The same call as `callSealed`, for a caller that needs no other seal. */
+export const callLicensed = async <T>(door: Door, name: string, args: Record<string, unknown>): Promise<{ result: T; license: License }> => {
+  const { license, result } = await callSealed<T>(door, name, args)
+  return { result, license }
 }
 
 /** The attribution line a record built from a qpu answer carries, from that answer's own licence. */
