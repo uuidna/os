@@ -1,4 +1,5 @@
 #!/bin/sh
-# pre-push is the client of qpu-verify: what did not verify does not leave this machine. Same three perspectives as
-# pre-commit, asked again here because a claim that held at commit is not a claim that holds now.
-exec npx tsx src/plugins/qpu/verify/cli.ts hook pre-push
+# pre-push is the client of qpu-verify: what did not verify does not leave this machine. Same perspectives as
+# pre-commit, asked again here because a claim that held at commit is not a claim that holds now — so this one
+# passes --fresh and ignores any held answer, however intact. The push is the outward act; it pays for the door.
+exec node --import tsx src/plugins/qpu/verify/cli.ts hook pre-push --fresh

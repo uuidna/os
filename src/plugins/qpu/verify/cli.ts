@@ -13,11 +13,17 @@
 // Exits 0 only when all three perspectives hold. Every other outcome — a refusal, an unreachable door, an answer
 // carrying no licence — exits 1, because a hook that passes when it cannot check is not a gate.
 
-import { lines, QPU_DOOR, verifyAll } from './index'
+import { lines, QPU_DOOR, verifyFast } from './index'
 
 const argv = process.argv.slice(2)
 const invokedAsHook = argv[0] === 'hook'
 const name = invokedAsHook ? (argv[1] ?? 'verify') : 'verify'
+
+/**
+ * --fresh asks the door even when an answer is held. pre-push passes it: its own contract is that a claim which held
+ * at commit is not a claim that holds now, and a held answer cannot speak to that however intact it is.
+ */
+const fresh = argv.includes('--fresh') || process.env.QPU_VERIFY_FRESH === '1'
 
 /** Claims come from --theorem= and QPU_THEOREMS only; a bare argument counts solely outside a hook. */
 const flagged = argv.filter((a) => a.startsWith('--theorem=')).map((a) => a.slice('--theorem='.length))
@@ -30,7 +36,7 @@ const theorems = named.length > 0 ? named : ['Iso.vocabulary_whole']
 let failed = false
 for (const theorem of theorems) {
   try {
-    const verdict = await verifyAll(theorem, QPU_DOOR)
+    const verdict = await verifyFast(theorem, QPU_DOOR, { fresh })
     for (const line of lines(verdict)) console.log(`${name}: ${line}`)
     if (!verdict.holds) failed = true
   } catch (error) {

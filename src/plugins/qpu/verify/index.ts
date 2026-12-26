@@ -21,7 +21,11 @@
 // Fail-closed by construction. `callSealed` throws when an answer carries no licence, an unreachable door throws,
 // and every perspective must hold for the verdict to hold: nothing here can turn a missing answer into a pass.
 
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+
 import { attribution, callSealed, type Door, type License } from '../catalogue/mcp'
+import { type Held, heldWithin, type Witness, witness } from './witness'
 
 /** qpu's hosted door, the same one the catalogue plugin reads. */
 export const QPU_DOOR: Door = { url: process.env.QPU_URL ?? 'https://qpu.uuidna.com/mcp' }
@@ -62,8 +66,10 @@ export type Verdict = {
   holds: boolean
   /** why it does not hold, one line per failure; empty when it holds */
   refusals: string[]
-  /** how many doors were asked to reach this verdict */
+  /** how many doors were asked to reach this verdict: 0 when a held answer decided it */
   doors: number
+  /** what the answer decided about itself with no door asked; null when the door was just asked */
+  witness: null | Witness
   technical: { accepted: boolean; statement: null | string; theorem: string }
   legal: { attribution: string; found: number; leaks: boolean; redacted: number; spdx: string }
   accounting: {
@@ -182,7 +188,26 @@ type VerifyAnswer = { accepted?: boolean; statement?: null | string }
  */
 export const verifyAll = async (theorem: string, door: Door = QPU_DOOR): Promise<Verdict> => {
   const answer = await callSealed<VerifyAnswer>(door, 'verify', { theorem })
-  const meta = answer.meta as Meta
+  return perspectives(theorem, answer.result, answer.meta, answer.license, 1, null)
+}
+
+/**
+ * The three perspectives read off one answer, whether it has just arrived or was held.
+ *
+ * One implementation, so the fast path and the door path cannot reach different verdicts — the whole point of the
+ * gate. `doors` records how many calls it took and `w` the witness that decided a held answer, so a verdict always
+ * says on what it rests.
+ */
+const perspectives = (
+  theorem: string,
+  result: VerifyAnswer,
+  rawMeta: Record<string, unknown>,
+  license: License,
+  doors: number,
+  w: null | Witness,
+): Verdict => {
+  const answer = { license, result }
+  const meta = rawMeta as Meta
   const proof = meta.proof ?? {}
   const account = meta.account ?? {}
   const leaks = meta.leaks ?? {}
@@ -229,10 +254,13 @@ export const verifyAll = async (theorem: string, door: Door = QPU_DOOR): Promise
     if (reconciliation.sealed.length === 0 && free.register !== bits.register) refusals.push('accounting: unfree bits are counted but no part carries them')
   }
 
+  if (w && !w.holds) refusals.push(...w.refusals)
+
   return {
     holds: refusals.length === 0,
     refusals,
-    doors: 1,
+    doors,
+    witness: w,
     technical: { accepted, statement, theorem },
     legal: {
       attribution: attribution(answer.license as License),
@@ -268,5 +296,77 @@ export const lines = (v: Verdict): string[] => [
   `accounting ${v.accounting.balanced ? 'balanced' : 'REFUSED'}  ${v.accounting.debits} debit / ${v.accounting.credits} credit  sealed ${v.accounting.sealed}  ${v.accounting.address}`,
   `register   ${register(v)}`,
   `doors      ${v.doors} asked, sha256 ${v.accounting.sha256.slice(0, 16)}…`,
+  ...(v.witness
+    ? [
+        `witness    ${v.witness.cluster.hexbits} hexbit(s) by trinity ${Object.entries(v.witness.cluster.byTrinity).map(([t, n]) => `${t}:${n}`).join(' ')}  rehashed here, no door asked`,
+      ]
+    : []),
   ...v.refusals.map((r) => `  refused: ${r}`),
 ]
+
+
+// ---------------------------------------------------------------------------------------------------------------
+// The fast path: a held answer, verified here, costs no door call.
+//
+// Measured: the door call is 1.10–1.37 s and loading this module graph is 0.07–0.09 s, so the door IS the gate's
+// runtime. A held answer whose canonical text still rehashes to the SHA-256 it carried, and whose address's hexbit
+// cluster decides, needs no call at all.
+//
+// The cache lives under node_modules/.cache, which no repository tracks, so nothing here can be committed by
+// accident. An entry ages out: a witness says the answer is intact, never that the door would still give it.
+
+/** Where held answers live. Outside the tree on purpose: a verification record is not source. */
+export const HELD_DIR = process.env.QPU_HELD_DIR ?? join(process.cwd(), 'node_modules', '.cache', 'qpu-verify')
+
+/** How long a held answer is accepted without asking again. */
+export const HELD_HOURS = Number(process.env.QPU_HELD_HOURS ?? 24)
+
+const heldPath = (theorem: string) => join(HELD_DIR, `${theorem.replace(/[^\w.-]/g, '_')}.json`)
+
+/** Read a held answer, or null when there is none and when one cannot be read. */
+export const readHeld = (theorem: string): Held | null => {
+  const path = heldPath(theorem)
+  if (!existsSync(path)) return null
+  try {
+    const held = JSON.parse(readFileSync(path, 'utf8')) as Held
+    return held.theorem === theorem && typeof held.address === 'string' && typeof held.at === 'string' ? held : null
+  } catch {
+    return null
+  }
+}
+
+/** Keep an answer for next time. Failure to write is not failure to verify, so it is swallowed. */
+export const keepHeld = (held: Held): void => {
+  try {
+    mkdirSync(HELD_DIR, { recursive: true })
+    writeFileSync(heldPath(held.theorem), JSON.stringify(held))
+  } catch {
+    /* a cache that cannot be written just means the next run asks the door */
+  }
+}
+
+/**
+ * The claim verified, by a held answer where one decides and by the door where none does.
+ *
+ * Order matters: the witness runs first and a held answer that fails it is discarded rather than reported, because a
+ * kept copy that does not rehash to its own SHA-256 says nothing about the claim — only that the copy is bad. The
+ * door is then asked exactly as if nothing had been held.
+ */
+export const verifyFast = async (
+  theorem: string,
+  door: Door = QPU_DOOR,
+  options: { fresh?: boolean; hours?: number } = {},
+): Promise<Verdict> => {
+  const hours = options.hours ?? HELD_HOURS
+  if (!options.fresh) {
+    const held = readHeld(theorem)
+    if (held && heldWithin(held, hours)) {
+      const w = witness(held)
+      if (w.holds) return perspectives(theorem, held.result as VerifyAnswer, held.meta, held.license, 0, w)
+    }
+  }
+  const answer = await callSealed<VerifyAnswer>(door, 'verify', { theorem })
+  const address = ((answer.meta.proof ?? {}) as { answer?: { address?: string } }).answer?.address ?? ''
+  if (address) keepHeld({ address, at: new Date().toISOString(), license: answer.license, meta: answer.meta, result: answer.result, theorem })
+  return perspectives(theorem, answer.result, answer.meta, answer.license, 1, null)
+}
